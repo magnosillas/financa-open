@@ -3,6 +3,8 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { neon } from "@neondatabase/serverless";
 import { DATA_DIR } from "./config";
+import { assertAllowed } from "./accounts";
+import { tenant } from "./tenant";
 
 /**
  * Armazenamento por chave ("snapshot.json", "chats/<id>.json"). Com DATABASE_URL (Postgres/Neon, nuvem) grava
@@ -11,23 +13,35 @@ import { DATA_DIR } from "./config";
 const url = process.env.DATABASE_URL;
 const sql = url ? neon(url) : null;
 
-/** Multi-tenant fica para depois: hoje todo mundo é o tenant "default". Quando houver contas, só esta função muda (ex.: e-mail do Access). */
-const tenant = () => "default";
+/** Cada pessoa é um tenant (o e-mail do Access); "default" é o PC sem login. Tenants que começam com "_" são do sistema. */
+async function scope(): Promise<string> {
+  const t = await tenant();
+  if (t !== "default" && !t.startsWith("_")) await assertAllowed(t);
+  return t;
+}
 
 // shortcut: tabela criada no primeiro uso, sem migrations; criar uma pasta de migrations se o esquema crescer.
 let ready: Promise<unknown> | null = null;
-const table = () => (ready ??= sql!`create table if not exists kv (tenant text not null default 'default', key text not null, value text not null, updated_at timestamptz not null default now(), primary key (tenant, key))`);
+const table = () => (ready ??= init());
+async function init() {
+  await sql!`create table if not exists kv (tenant text not null default 'default', key text not null, value text not null, updated_at timestamptz not null default now(), primary key (tenant, key))`;
+  // Os dados de antes dos tenants ("default") passam para o primeiro administrador (ADMIN_EMAILS), uma vez e só se ele ainda não tiver dados.
+  const admin = process.env.ADMIN_EMAILS?.split(",")[0]?.trim().toLowerCase();
+  if (admin) await sql!`update kv set tenant = ${admin} where tenant = 'default' and not exists (select 1 from kv where tenant = ${admin})`;
+}
 
-const file = (key: string) => path.join(DATA_DIR, key);
+// "default" fica na raiz de DATA_DIR (os arquivos de hoje); os outros em tenants/<id>/.
+const file = (t: string, key: string) => path.join(DATA_DIR, ...(t === "default" ? [] : ["tenants", encodeURIComponent(t)]), key);
 
 export async function kvGet(key: string): Promise<string | null> {
+  const t = await scope();
   if (sql) {
     await table();
-    const r = await sql`select value from kv where tenant = ${tenant()} and key = ${key}`;
+    const r = await sql`select value from kv where tenant = ${t} and key = ${key}`;
     return (r[0]?.value as string | undefined) ?? null;
   }
   try {
-    return await fs.readFile(file(key), "utf8");
+    return await fs.readFile(file(t, key), "utf8");
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code === "ENOENT") return null;
     throw e;
@@ -35,31 +49,34 @@ export async function kvGet(key: string): Promise<string | null> {
 }
 
 export async function kvPut(key: string, value: string): Promise<void> {
+  const t = await scope();
   if (sql) {
     await table();
-    await sql`insert into kv (tenant, key, value) values (${tenant()}, ${key}, ${value}) on conflict (tenant, key) do update set value = excluded.value, updated_at = now()`;
+    await sql`insert into kv (tenant, key, value) values (${t}, ${key}, ${value}) on conflict (tenant, key) do update set value = excluded.value, updated_at = now()`;
     return;
   }
-  await fs.mkdir(path.dirname(file(key)), { recursive: true });
-  const tmp = file(key) + ".tmp";
+  await fs.mkdir(path.dirname(file(t, key)), { recursive: true });
+  const tmp = file(t, key) + ".tmp";
   await fs.writeFile(tmp, value);
-  await fs.rename(tmp, file(key));
+  await fs.rename(tmp, file(t, key));
 }
 
 export async function kvDelete(key: string): Promise<void> {
+  const t = await scope();
   if (sql) {
     await table();
-    await sql`delete from kv where tenant = ${tenant()} and key = ${key}`;
-  } else await fs.rm(file(key), { force: true });
+    await sql`delete from kv where tenant = ${t} and key = ${key}`;
+  } else await fs.rm(file(t, key), { force: true });
 }
 
 /** Chaves que começam com `dir/` (um nível). */
 export async function kvList(dir: string): Promise<string[]> {
+  const t = await scope();
   if (sql) {
     await table();
-    const r = await sql`select key from kv where tenant = ${tenant()} and starts_with(key, ${dir + "/"})`;
+    const r = await sql`select key from kv where tenant = ${t} and starts_with(key, ${dir + "/"})`;
     return r.map((x) => x.key as string);
   }
-  const names = await fs.readdir(file(dir)).catch(() => [] as string[]);
+  const names = await fs.readdir(file(t, dir)).catch(() => [] as string[]);
   return names.map((n) => `${dir}/${n}`);
 }

@@ -1,7 +1,7 @@
 "use client";
 import {
   CalendarDays, ChartColumn, ChevronLeft, ChevronRight, CreditCard, Landmark, LayoutDashboard, List, Menu, MessageCircle, Moon, PanelLeft,
-  PiggyBank, SlidersHorizontal, Sun, Target,
+  PiggyBank, SlidersHorizontal, Sun, Target, User,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -22,6 +22,7 @@ const PAGES = [
   ["/investimentos", "Investimentos e dívidas", PiggyBank],
   ["/regras", "Regras e extratos", SlidersHorizontal],
   ["/assistente", "Assistente", MessageCircle],
+  ["/conta", "Minha conta", User],
 ] as const;
 
 type Props = { mini: boolean; alerts: number; hidden: boolean; light: boolean; syncedAt: number | null; bankDates: string };

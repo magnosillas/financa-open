@@ -7,17 +7,29 @@ import { NextResponse, type NextRequest } from "next/server";
  */
 const team = process.env.CF_ACCESS_TEAM_DOMAIN?.replace(/^https?:\/\//, "").replace(/\/$/, "");
 const aud = process.env.CF_ACCESS_AUD;
-const keys = team ? createRemoteJWKSet(new URL(`https://${team}/cdn-cgi/access/certs`)) : null;
+const keys = team ? createRemoteJWKSet(new URL(process.env.CF_ACCESS_JWKS_URL ?? `https://${team}/cdn-cgi/access/certs`)) : null;
+
+// Mesmo nome de lib/tenant.ts (que é server-only e não entra aqui).
+const EMAIL_HEADER = "x-tenant-email";
 
 export async function proxy(req: NextRequest) {
   // O cron da Vercel não passa pelo Cloudflare; a rota confere o CRON_SECRET por conta própria.
-  if (req.nextUrl.pathname.startsWith("/api/cron/")) return NextResponse.next();
-  if (!keys || !aud) return process.env.VERCEL ? new NextResponse("Acesso não configurado.", { status: 503 }) : NextResponse.next();
+  // O header do e-mail só vale se nascer aqui: o que o cliente mandar é descartado.
+  const forward = (email?: string) => {
+    const h = new Headers(req.headers);
+    if (email) h.set(EMAIL_HEADER, email);
+    else h.delete(EMAIL_HEADER);
+    return NextResponse.next({ request: { headers: h } });
+  };
+  if (req.nextUrl.pathname.startsWith("/api/cron/")) return forward();
+  if (!keys || !aud) return process.env.VERCEL ? new NextResponse("Acesso não configurado.", { status: 503 }) : forward();
   const token = req.headers.get("cf-access-jwt-assertion");
   if (!token) return new NextResponse("Acesso negado.", { status: 401 });
   try {
-    await jwtVerify(token, keys, { audience: aud, issuer: `https://${team}` });
-    return NextResponse.next();
+    const { payload } = await jwtVerify(token, keys, { audience: aud, issuer: `https://${team}` });
+    // Token sem e-mail (service token) não identifica ninguém: sem dono, sem dados.
+    if (typeof payload.email !== "string" || !payload.email) return new NextResponse("Acesso negado.", { status: 401 });
+    return forward(payload.email.toLowerCase());
   } catch {
     return new NextResponse("Acesso negado.", { status: 401 });
   }

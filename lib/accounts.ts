@@ -1,0 +1,66 @@
+import "server-only";
+import { kvGet, kvPut } from "./kv";
+import { tenant, withTenant } from "./tenant";
+
+/**
+ * Quem pode entrar e quem administra. O Access só prova o e-mail (qualquer conta Google); a lista de liberados
+ * mora aqui, no banco ("_system"), e o admin a edita pelo app. ADMIN_EMAILS (variável) é o admin inicial e nunca perde acesso.
+ */
+export type User = { email: string; role: "admin" | "user"; addedAt: string };
+
+const clean = (e: string) => e.trim().toLowerCase();
+const adminEnv = () => (process.env.ADMIN_EMAILS ?? "").split(",").map(clean).filter(Boolean);
+const sys = <T>(fn: () => Promise<T>) => withTenant("_system", fn);
+
+let cache: { at: number; users: User[] } | null = null;
+export const readUsers = async (): Promise<User[]> => {
+  if (cache && Date.now() - cache.at < 15_000) return cache.users;
+  const users = await sys(async () => JSON.parse((await kvGet("users.json")) ?? "[]") as User[]);
+  cache = { at: Date.now(), users };
+  return users;
+};
+const writeUsers = async (users: User[]) => {
+  await sys(() => kvPut("users.json", JSON.stringify(users, null, 2)));
+  cache = null;
+};
+
+export async function accessOf(email: string): Promise<{ allowed: boolean; admin: boolean }> {
+  const e = clean(email);
+  if (adminEnv().includes(e)) return { allowed: true, admin: true };
+  const u = (await readUsers()).find((x) => x.email === e);
+  return { allowed: !!u, admin: u?.role === "admin" };
+}
+
+/** "default" (PC sem login) é do dono do PC: acesso total. */
+export async function me(): Promise<{ email: string; allowed: boolean; admin: boolean }> {
+  const email = await tenant();
+  return email === "default" ? { email, allowed: true, admin: true } : { email, ...(await accessOf(email)) };
+}
+
+export async function assertAllowed(email: string): Promise<void> {
+  if (!(await accessOf(email)).allowed) throw new Error("Sem acesso. Peça ao administrador para liberar o seu e-mail.");
+}
+
+async function requireAdmin() {
+  if (!(await me()).admin) throw new Error("Só o administrador faz isso.");
+}
+
+export async function addUser(email: string, role: User["role"] = "user"): Promise<void> {
+  await requireAdmin();
+  const e = clean(email);
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) throw new Error("E-mail inválido.");
+  const users = (await readUsers()).filter((u) => u.email !== e);
+  await writeUsers([...users, { email: e, role, addedAt: new Date().toISOString() }]);
+}
+
+export async function removeUser(email: string): Promise<void> {
+  await requireAdmin();
+  const e = clean(email);
+  if (adminEnv().includes(e)) throw new Error("O administrador inicial não pode ser removido.");
+  await writeUsers((await readUsers()).filter((u) => u.email !== e));
+}
+
+/** Quem a sincronização diária percorre: administradores e usuários liberados. */
+export async function allTenants(): Promise<string[]> {
+  return [...new Set([...adminEnv(), ...(await readUsers()).map((u) => u.email)])];
+}

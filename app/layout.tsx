@@ -8,6 +8,7 @@ import { billMonth } from "@/lib/bills";
 import { privacy } from "@/lib/privacy";
 import Nav, { MonthBar } from "@/components/Nav";
 import ScopeToggle from "@/components/ScopeToggle";
+import { me } from "@/lib/accounts";
 import Toaster from "@/components/Toaster";
 import "./globals.css";
 
@@ -24,6 +25,14 @@ export async function generateViewport(): Promise<Viewport> {
 }
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const who = await me();
+  if (!who.allowed)
+    return (
+      <html lang="pt-BR"><body style={{ fontFamily: "system-ui", padding: 32 }}>
+        <h1>Sem acesso</h1>
+        <p>{who.email} não está na lista de pessoas liberadas. Peça ao administrador para liberar este e-mail.</p>
+      </body></html>
+    );
   const loaded = await loadView();
   const snap = loaded?.s;
   const { hidden } = await privacy();

@@ -1,0 +1,48 @@
+import { me, readUsers } from "@/lib/accounts";
+import { credentials } from "@/lib/pluggy";
+import { ActionForm } from "@/components/Toaster";
+import { dropUser, inviteUser, removePluggy, savePluggy } from "./actions";
+
+export const dynamic = "force-dynamic";
+
+export default async function Conta() {
+  const who = await me();
+  const creds = await credentials();
+  const users = who.admin ? await readUsers() : [];
+  return (
+    <>
+      <h1>Minha conta</h1>
+      <p className="muted">Entrou como {who.email === "default" ? "dono deste computador" : who.email}{who.admin && " (administrador)"}.</p>
+
+      <section className="card" style={{ marginBottom: 16 }}>
+        <h2>Credenciais da Pluggy</h2>
+        <p className="muted">Ficam criptografadas no banco e só o seu usuário as usa. Pegue em dashboard.pluggy.ai, na sua aplicação. {creds ? `Cadastradas: ${creds.itemIds.length} item(ns).` : "Ainda não cadastradas."}</p>
+        <ActionForm action={savePluggy} done="Credenciais salvas" fail="A Pluggy não aceitou essas credenciais.">
+          <p><input name="clientId" placeholder="Client ID" defaultValue={creds?.clientId} required autoComplete="off" /></p>
+          <p><input name="clientSecret" type="password" placeholder={creds ? "Client Secret (deixe vazio para manter)" : "Client Secret"} autoComplete="off" /></p>
+          <p><input name="itemIds" placeholder="IDs dos itens, separados por vírgula" defaultValue={creds?.itemIds.join(", ")} required autoComplete="off" /></p>
+          <button>Salvar e testar</button>
+        </ActionForm>
+        {creds && <ActionForm action={removePluggy} done="Credenciais removidas"><button className="ghost">Remover credenciais</button></ActionForm>}
+      </section>
+
+      {who.admin && (
+        <section className="card">
+          <h2>Pessoas com acesso</h2>
+          <p className="muted">Cada pessoa entra com a própria conta Google e vê só os próprios dados. Quem não está na lista é barrado.</p>
+          {users.map((u) => (
+            <div className="line" key={u.email} style={{ alignItems: "center" }}>
+              <span>{u.email}<br /><small className="muted">{u.role === "admin" ? "administrador" : "usuário"}</small></span>
+              <ActionForm action={dropUser} done="Removido"><input type="hidden" name="email" value={u.email} /><button className="ghost">Remover</button></ActionForm>
+            </div>
+          ))}
+          <ActionForm action={inviteUser} done="Liberado" fail="E-mail inválido.">
+            <p><input name="email" type="email" placeholder="email@gmail.com" required /></p>
+            <p><label><input type="checkbox" name="admin" /> também administrador</label></p>
+            <button>Liberar acesso</button>
+          </ActionForm>
+        </section>
+      )}
+    </>
+  );
+}

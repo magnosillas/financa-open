@@ -1,5 +1,6 @@
 import "server-only";
-import { itemIds, pluggy } from "./pluggy";
+import { pluggy } from "./pluggy";
+import { tenant } from "./tenant";
 import { keepHistory } from "./merge";
 import { importFolder, readRawSnapshot, recordHistory, writeSnapshot } from "./store";
 import type { Snapshot } from "./types";
@@ -28,17 +29,18 @@ function msg(e: unknown): string {
  * Não pede pro banco atualizar: pega o que a Pluggy já coletou
  * (items de Open Finance sincronizam sozinhos periodicamente).
  */
-export function syncAll(): Promise<Snapshot> {
-  // Uma por vez: o botão, a abertura da página e o timer podem coincidir.
-  g.syncing ??= doSync().finally(() => (g.syncing = undefined));
-  return g.syncing;
+export async function syncAll(): Promise<Snapshot> {
+  // Uma por vez por tenant: o botão, a abertura da página e o timer podem coincidir.
+  const t = await tenant();
+  let p = running.get(t);
+  if (!p) running.set(t, (p = doSync().finally(() => running.delete(t))));
+  return p;
 }
-const g = globalThis as { syncing?: Promise<Snapshot> };
+const running = new Map<string, Promise<Snapshot>>();
 
 async function doSync(): Promise<Snapshot> {
-  const client = pluggy();
-  const ids = itemIds();
-  if (ids.length === 0) throw new Error("Configure PLUGGY_ITEM_IDS no .env.local");
+  const { client, itemIds: ids } = await pluggy();
+  if (ids.length === 0) throw new Error("Cadastre ao menos um item da Pluggy em Minha conta.");
 
   const months = Number(process.env.SYNC_MONTHS ?? 12);
   const from = new Date();
