@@ -1,63 +1,91 @@
 # Pluggy: conta, credenciais e conexão dos bancos
 
-O app lê seus bancos pelo Open Finance através da [Pluggy](https://pluggy.ai). Você precisa de três coisas: uma conta, um **Client ID + Client Secret** e os **IDs dos items** (as conexões com cada banco).
+O app lê seus bancos pelo Open Finance através da [Pluggy](https://pluggy.ai). No fim deste guia você terá três coisas para colocar no app: **Client ID**, **Client Secret** e o **ID de cada item** (cada banco conectado é um item).
 
-> A interface da Pluggy muda de vez em quando. Se um nome de menu for diferente, procure pelo equivalente e consulte a [documentação oficial](https://docs.pluggy.ai/docs/get-your-api-keys).
+> Os prints são do dashboard da Pluggy em dezembro de 2026. A interface pode mudar; se um nome de botão for diferente, procure o equivalente. Referência oficial: [docs.pluggy.ai](https://docs.pluggy.ai/docs/get-your-api-keys).
+> Nos prints, o Client ID e os dados pessoais foram borrados. **Nunca publique o seu Client ID/Secret nem prints com eles.**
 
-## 1. Criar a conta e a aplicação
+## 1. Criar a conta
 
-1. Entre em [pluggy.ai](https://pluggy.ai), crie uma conta e abra o **Dashboard**.
-2. Vá em **Aplicações** e crie uma aplicação (o nome é livre, por exemplo "financas").
-3. Copie o **Client ID** (fica na página da aplicação) e o **Client Secret**.
-   - O Client Secret costuma ser mostrado **uma vez só**. Guarde num gerenciador de senhas.
-   - Nunca coloque o secret no navegador, em print ou no git.
+1. Em [pluggy.ai](https://pluggy.ai), clique em **Teste grátis** (canto superior direito).
 
-## 2. Testar com dados de demonstração (sem banco real)
+   ![Site da Pluggy com o botão Teste grátis destacado](img/pluggy-01-site.png)
 
-Para ver o app funcionando antes de ligar contas reais, use o **modo demo/sandbox** da Pluggy:
+2. Na tela de login, clique em **Registrar** (ou entre com Google/GitHub) e conclua o cadastro. Confirme o e-mail se a Pluggy pedir.
 
-1. No Dashboard, abra a sua aplicação e crie um **item de demonstração** (no [Pluggy Connect](https://docs.pluggy.ai/docs/create-your-first-item) escolha o conector de teste/sandbox e use as credenciais de exemplo que a própria tela mostra).
-2. Copie o **ID do item** gerado (um UUID, aparece no topo da tela do item).
-3. No `.env.local`:
+   ![Tela de login da Pluggy com o link Registrar destacado](img/pluggy-02-registrar.png)
 
-   ```env
-   PLUGGY_CLIENT_ID=seu-client-id
-   PLUGGY_CLIENT_SECRET=seu-client-secret
-   PLUGGY_ITEM_IDS=id-do-item-demo
-   ```
+## 2. Criar a organização (time)
 
-4. `npm run dev`, abra http://localhost:3333 e clique em **Sincronizar**. Os dados de demonstração aparecem nas telas.
+Na primeira entrada o dashboard pede o **Nome do time**. Pode ser qualquer nome (ex.: o seu nome ou "financas"), e dá para mudar depois. Não precisa convidar ninguém. Clique em **Começar**.
 
-Dica: com o modo **Esconder valores** (Shift+H) você pode mostrar o app em público sem expor nada.
+![Tela de boas-vindas pedindo o nome do time, com o campo e o botão Começar destacados](img/pluggy-03-nome-do-time.png)
 
-## 3. Conectar suas contas reais (MeuPluggy)
+## 3. Criar o ambiente demo
 
-O caminho mais simples para uso pessoal é o **[MeuPluggy](https://meu.pluggy.ai)**, que usa o Open Finance para conectar os seus bancos:
+Em seguida o dashboard faz algumas perguntas ("Conte-nos sobre você"). Você pode respondê-las (uso pessoal) ou, mais rápido, clicar em **Ou experimente uma conexão demo** no topo. Isso cria o **Pluggy Demo App**, um ambiente de desenvolvimento onde você conecta contas.
 
-1. Crie a conta em [meu.pluggy.ai](https://meu.pluggy.ai) e conecte cada banco (você autoriza no app/site do próprio banco).
-2. No Dashboard da Pluggy, o MeuPluggy aparece na lista de conectores. Siga o passo descrito no [repositório do MeuPluggy](https://github.com/pluggyai/meu-pluggy) para criar uma **aplicação de desenvolvimento** ligada à sua conta. Ela entrega um Client ID e um Client Secret que enxergam as suas conexões.
-3. Cada banco conectado vira um **item**. Copie o ID de cada um.
-4. Coloque todos em `PLUGGY_ITEM_IDS`, separados por vírgula:
+![Tela de onboarding com o botão Ou experimente uma conexão demo destacado](img/pluggy-04-conexao-demo.png)
 
-   ```env
-   PLUGGY_ITEM_IDS=id-do-banco-1,id-do-banco-2
-   ```
+> O ambiente de desenvolvimento fica marcado como "Conexões e dados daqui não vão para produção". Para uso pessoal, isso é o suficiente: o app só lê as suas contas.
 
-Observações:
+## 4. Conectar os bancos
 
-- No MeuPluggy os dados atualizam **uma vez por dia**; o app mostra até quando vão os dados de cada banco. Pedir atualização manual (`PATCH /items/{id}`) é recusado nesse modo.
+1. Na tela do **Demo**, clique em **Conectar Conta**.
+
+   ![Tela Demo com o botão Conectar Conta destacado](img/pluggy-05-conectar-conta.png)
+
+2. Escolha a instituição:
+   - **MeuPluggy**: conecta as suas **contas reais** pelo Open Finance. Siga o fluxo na tela: você entra no [MeuPluggy](https://meu.pluggy.ai), escolhe o banco e autoriza no app/site do próprio banco. Repita **Conectar Conta** para cada banco (Nubank, Mercado Pago, Inter, etc.).
+   - **Sandbox**: banco de mentira, com dados fictícios. Bom para testar o app sem expor nada real.
+
+   ![Janela Selecione a instituição com MeuPluggy destacado, ao lado de Sandbox](img/pluggy-06-meupluggy.png)
+
+3. Cada conexão vira um item em **Itens Conectados** (lista à esquerda do Demo). Clique no item para abrir os detalhes: o **ID do item** (um código no formato `xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`) aparece no topo e pode ser copiado. Anote o ID de cada um.
+
+Observações sobre o MeuPluggy:
+
+- Os dados atualizam **uma vez por dia**; o app mostra até quando vão os dados de cada banco.
 - O consentimento do Open Finance expira e precisa ser renovado no banco/MeuPluggy de tempos em tempos. Se um banco parar de sincronizar, comece por aí.
 
-## 4. Onde colocar as credenciais
+## 5. Pegar o Client ID e o Client Secret
+
+1. No menu lateral, abra **Aplicações**. Na lista **Aplicações de Desenvolvimento**, clique na **engrenagem** (configurações) do *Pluggy Demo App*.
+
+   ![Lista de aplicações com a engrenagem do Pluggy Demo App destacada](img/pluggy-07-aplicacoes.png)
+
+2. Na seção **Credenciais**:
+   - copie o **Client ID** (botão de copiar ao lado);
+   - o **Client Secret** vem escondido e só é mostrado **uma vez**, quando é gerado. Clique em **Gerar novo secret**, copie o valor na hora e guarde num gerenciador de senhas.
+
+   ![Seção Credenciais com o Client ID e o botão Gerar novo secret destacados](img/pluggy-08-credenciais.png)
+
+   Ao gerar um novo secret, a própria Pluggy oferece manter o anterior valendo por 24 horas ou desativá-lo na hora. Se o secret vazar, gere outro e **desmarque** a opção de manter o anterior.
+
+## 6. Colocar no app
+
+O app **precisa do ID de cada item**: a API da Pluggy não tem uma chamada para listar as conexões de uma aplicação (só buscar um item pelo ID), então o app não consegue descobri-los sozinho. Sempre que conectar um banco novo, copie o ID dele e acrescente na lista.
 
 | Onde roda | Como |
 |---|---|
-| No seu PC | `.env.local` com `PLUGGY_CLIENT_ID`, `PLUGGY_CLIENT_SECRET`, `PLUGGY_ITEM_IDS` |
-| Na nuvem (Vercel) | Tela **Minha conta** do app: as credenciais ficam criptografadas no banco com a `SECRETS_KEY`. O administrador (`ADMIN_EMAILS`) também pode usar as variáveis de ambiente. |
+| No seu PC | `.env.local`: `PLUGGY_CLIENT_ID`, `PLUGGY_CLIENT_SECRET` e `PLUGGY_ITEM_IDS` (IDs separados por vírgula) |
+| Na nuvem (Vercel) | Tela **Minha conta** do app: Client ID, Client Secret e os IDs dos itens. Ficam criptografados no banco com a `SECRETS_KEY`. |
+
+```env
+PLUGGY_CLIENT_ID=cole-o-client-id
+PLUGGY_CLIENT_SECRET=cole-o-secret
+PLUGGY_ITEM_IDS=id-do-nubank,id-do-mercado-pago
+```
+
+Depois: `npm run dev`, abra http://localhost:3333 e clique em **Sincronizar**.
+
+Dica: com **Esconder valores** (Shift+H) você mostra o app em público sem expor nada.
 
 ## Problemas comuns
 
 - **"Cadastre suas credenciais da Pluggy em Minha conta"**: faltam as credenciais para o usuário atual.
-- **Erro de autenticação ao salvar**: Client ID ou Secret errados, ou da aplicação errada.
+- **"Cadastre ao menos um item da Pluggy"**: falta o ID de pelo menos um item.
+- **Erro de autenticação ao salvar**: Client ID ou Secret errados, ou de outra aplicação. Se gerou um novo secret e desativou o anterior, atualize no app.
 - **Sincroniza mas vem vazio**: o ID do item não pertence à aplicação das credenciais usadas.
-- **Dados antigos**: veja a observação do MeuPluggy acima.
+- **Um banco novo não aparece**: falta acrescentar o ID dele (passo 6).
+- **Dados antigos**: veja as observações do MeuPluggy no passo 4.
