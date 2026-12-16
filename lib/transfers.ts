@@ -20,11 +20,19 @@ export function markTransfers(s: Snapshot, own: Own = { match: [] }): void {
   const mark = (t: Transaction, why: string) => { t.internalWhy = why; };
   const needles = own.match.map(plain).filter(Boolean);
 
+  // Quem paga nas saídas é o próprio usuário: o nome que mais aparece como pagador é o dele.
+  const payers = new Map<string, number>();
+  for (const t of s.transactions) {
+    const n = t.type === "DEBIT" && t.paymentData?.payer?.name ? plain(t.paymentData.payer.name).trim() : "";
+    if (n) payers.set(n, (payers.get(n) ?? 0) + 1);
+  }
+  const me = [...payers].sort((x, y) => y[1] - x[1])[0]?.[0];
+
   for (const t of s.transactions) {
     if (!free(t)) continue;
     const p = t.paymentData;
     const a = doc(p?.payer), b = doc(p?.receiver);
-    if (a && a === b) { mark(t, "mesmo CPF nos dois lados"); continue; }
+    if ((a && a === b) || (me && t.type === "DEBIT" && p?.receiver?.name && plain(p.receiver.name).trim() === me)) { mark(t, "mesmo CPF nos dois lados"); continue; }
     const text = plain(`${t.description ?? ""} ${p?.receiver?.name ?? ""} ${p?.payer?.name ?? ""}`);
     if (needles.some((n) => text.includes(n))) mark(t, "conta sua (lista em Regras)");
   }
