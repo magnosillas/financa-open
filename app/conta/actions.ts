@@ -31,3 +31,9 @@ export async function dropUser(form: FormData) {
   await removeUser(email);
   revalidatePath("/conta");
 }
+
+export async function testMail() {
+  const who = await me();
+  if (!who.admin) throw new Error("Só o administrador testa o e-mail.");
+  if (!(await sendMail(who.email, "Teste das Minhas Finanças", "Se você leu isto, o envio de e-mail está funcionando."))) throw new Error("Não enviou.");
+}

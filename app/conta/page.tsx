@@ -2,7 +2,7 @@ import { me, readUsers } from "@/lib/accounts";
 import { credentials } from "@/lib/pluggy";
 import InstallHint from "@/components/InstallHint";
 import { ActionForm } from "@/components/Toaster";
-import { dropUser, inviteUser, removePluggy, savePluggy } from "./actions";
+import { dropUser, inviteUser, removePluggy, savePluggy, testMail } from "./actions";
 
 export const dynamic = "force-dynamic";
 
@@ -47,6 +47,7 @@ export default async function Conta() {
             <p><label><input type="checkbox" name="admin" /> também administrador</label></p>
             <button>Liberar acesso</button>
           </ActionForm>
+          <ActionForm action={testMail} done="E-mail de teste enviado para você" fail="Não enviou: confira SMTP_USER, SMTP_PASS e SMTP_HOST."><button className="ghost">Enviar e-mail de teste</button></ActionForm>
         </section>
       )}
     </>
