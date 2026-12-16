@@ -1,5 +1,6 @@
 import { me, readUsers } from "@/lib/accounts";
 import { credentials } from "@/lib/pluggy";
+import InstallHint from "@/components/InstallHint";
 import { ActionForm } from "@/components/Toaster";
 import { dropUser, inviteUser, removePluggy, savePluggy } from "./actions";
 
@@ -24,6 +25,11 @@ export default async function Conta() {
           <button>Salvar e testar</button>
         </ActionForm>
         {creds && <ActionForm action={removePluggy} done="Credenciais removidas"><button className="ghost">Remover credenciais</button></ActionForm>}
+      </section>
+
+      <section className="card" style={{ marginBottom: 16 }}>
+        <h2>Instalar no celular</h2>
+        <InstallHint />
       </section>
 
       {who.admin && (

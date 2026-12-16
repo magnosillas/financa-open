@@ -56,6 +56,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   for (let m = keys[0]; m <= keys[keys.length - 1]; m = addMonths(m, 1)) months.push(m);
   return (
     <html lang="pt-BR" data-theme={light ? "light" : "dark"} className={`${ui.variable} ${display.variable}`} suppressHydrationWarning>
+      <head><link rel="manifest" href="/pwa.webmanifest" crossOrigin="use-credentials" /></head>
       <body suppressHydrationWarning>
         <div className="shell" data-mini={mini}>
           <Suspense>
