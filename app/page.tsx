@@ -104,6 +104,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ m
             <div className="donut">
               <Donut
                 label={`Gastos por categoria em ${label}; valores na lista ao lado`}
+                center={brl(spentTotal)}
                 data={slices.map((c) => ({ label: c.name, value: slicePlot(c.total), color: c.color, href: c.href, tip: [{ text: `${brl(c.total)}, ${share(c.total)} do mês` }] }))}
               />
               <div className="legend">
@@ -257,7 +258,7 @@ async function Hero({ title, spent, income, worth, fixed, daily, last, current }
         <div className="big"><Money>{brl(spent)}</Money></div>
         <dl>
           <div><dt>Entradas</dt><dd><Money>{brl(income)}</Money></dd></div>
-          <div><dt>Sobra até aqui</dt><dd><Money>{brl(income - spent)}</Money></dd></div>
+          <div><dt>Sobra até aqui</dt><dd className={income - spent < 0 ? "neg" : undefined}><Money>{brl(income - spent)}</Money></dd></div>
           <div><dt>Patrimônio hoje</dt><dd><Money>{brl(worth)}</Money></dd></div>
         </dl>
       </div>

@@ -12,7 +12,7 @@ export default async function BudgetRow({ u, s, cards, i, month, volta }: { u: U
   const color = pct >= 100 ? "var(--red)" : pct >= 80 ? "var(--amber)" : "var(--accent)";
   const group = u.kind === "category" ? groupInfo(s, u.key) : null;
   return (
-    <Go href={link({ mes: month, [group ? "cat" : "cartao"]: u.key, volta })} style={{ flex: "1 1 220px", minWidth: 0, display: "flex", gap: 12, alignItems: "center" }}>
+    <Go href={link({ mes: month, [group ? "cat" : "cartao"]: u.key, volta })} style={{ flex: "1 1 150px", minWidth: 0, display: "flex", gap: 12, alignItems: "center" }}>
       {group && <CategoryIcon group={group} />}
       <div style={{ flex: 1, minWidth: 0 }}>
         <div className="card-head">

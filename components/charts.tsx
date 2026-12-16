@@ -37,16 +37,17 @@ function Frame({ height, label, hrefs, children }: { height: number; label: stri
 }
 const axis = { tickLine: false, axisLine: false, interval: "preserveStartEnd" as const, tick: { fill: "var(--muted)", fontSize: 12 } };
 
-export function Donut({ data, label }: { data: (Datum & { value: number; color: string })[]; label: string }) {
+export function Donut({ data, label, center }: { data: (Datum & { value: number; color: string })[]; label: string; center?: string }) {
   const router = useRouter();
   return (
-    <div className="chart" role="img" aria-label={label} style={{ width: 190, height: 190 }}>
+    <div className="chart" role="img" aria-label={label} style={{ width: 190, height: 190, position: "relative" }}>
       <PieChart width={190} height={190}>
         <Pie data={data} dataKey="value" nameKey="label" innerRadius={58} outerRadius={92} paddingAngle={1.5} cornerRadius={4} stroke="none" isAnimationActive={false} onClick={(_, i) => data[i]?.href && router.push(data[i].href)}>
           {data.map((d, i) => <Cell key={i} fill={d.color} cursor={d.href && "pointer"} />)}
         </Pie>
         <Tooltip content={Tip} isAnimationActive={false} />
       </PieChart>
+      {center && <div className="donut-center" aria-hidden="true"><small>Total</small><b>{center}</b></div>}
     </div>
   );
 }

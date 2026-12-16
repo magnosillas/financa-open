@@ -6,7 +6,7 @@ import { budgetUsage } from "@/lib/budgets";
 import { privacy } from "@/lib/privacy";
 import { readBudgets } from "@/lib/store";
 import { loadView } from "@/lib/view";
-import { saveBudget } from "./actions";
+import { saveBudget, suggestBudgets } from "./actions";
 
 export const dynamic = "force-dynamic";
 
@@ -40,7 +40,14 @@ export default async function Orcamento({ searchParams }: { searchParams: Promis
       )}
       <div className="card">
         {usage.length === 0 && (
-          <div className="empty"><p>Nenhum limite ainda. Escolha uma categoria ou um cartão{hidden ? " fora do modo demonstração" : " acima"} e diga quanto quer gastar por mês.</p></div>
+          <div className="empty"><p>Nenhum limite ainda. Escolha uma categoria ou um cartão{hidden ? " fora do modo demonstração" : " acima"} e diga quanto quer gastar por mês.</p>
+            {!hidden && (
+              <ActionForm action={suggestBudgets} done="Limites sugeridos">
+                <input type="hidden" name="mes" value={month} />
+                <button>Sugerir limites pela média dos últimos 3 meses</button>
+              </ActionForm>
+            )}
+          </div>
         )}
         {usage.map((u, i) => (
           <div key={i} style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center", padding: "12px 0" }}>
