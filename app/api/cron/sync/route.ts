@@ -1,4 +1,5 @@
 import { allTenants } from "@/lib/accounts";
+import { mailAlerts } from "@/lib/notify";
 import { syncAll } from "@/lib/sync";
 import { withTenant } from "@/lib/tenant";
 
@@ -12,10 +13,18 @@ export async function GET(req: Request) {
   // Um tenant com problema (credencial errada, sem itens) não pode parar os outros.
   const out: Record<string, unknown> = {};
   for (const t of await allTenants()) {
-    out[t] = await withTenant(t, syncAll).then(
-      (s) => ({ accounts: s.accounts.length, transactions: s.transactions.length, errors: s.errors.length }),
-      (e) => ({ error: (e as Error).message }),
-    );
+    out[t] = await withTenant(t, async () => {
+      let result: Record<string, unknown>;
+      try {
+        const s = await syncAll();
+        result = { accounts: s.accounts.length, transactions: s.transactions.length, errors: s.errors.length };
+      } catch (e) {
+        result = { error: (e as Error).message };
+      }
+      // Aviso por e-mail com o que já existe, mesmo se a sincronização falhou; nunca derruba o loop.
+      result.mailed = await mailAlerts().catch(() => 0);
+      return result;
+    });
   }
   return Response.json(out);
 }
