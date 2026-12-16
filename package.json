@@ -1,6 +1,8 @@
 {
   "name": "financas-pessoais",
   "version": "0.1.0",
+  "description": "Controle financeiro pessoal com Open Finance (Pluggy), Next.js e IA",
+  "license": "MIT",
   "private": true,
   "scripts": {
     "dev": "next dev -H 127.0.0.1 -p 3333",

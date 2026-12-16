@@ -1,140 +1,122 @@
-# minhas finanças
+# Finanças pessoais com Open Finance
 
-App pessoal de controle financeiro (estilo Pierre) usando a **Pluggy** (Open Finance).
-Roda no seu PC, lê as contas que você já conectou no dashboard da Pluggy e mostra
-visão geral, transações, cartões/faturas, investimentos, empréstimos e um assistente com IA.
+App de controle financeiro pessoal feito com **Next.js** que lê suas contas e cartões pelo Open Finance usando a **[Pluggy](https://pluggy.ai)**. Mostra patrimônio, gastos por categoria, faturas, investimentos, dívidas, metas, orçamento e tem um assistente com IA para perguntar sobre seus próprios números.
 
-## Como a conexão com a Pluggy funciona
+É um projeto pessoal, aberto para você usar, estudar e adaptar. **Cada pessoa roda a sua própria cópia, com as suas próprias credenciais**: não existe servidor central nem conta compartilhada. Seus dados nunca passam por quem publicou este código.
+
+> Sem relação oficial com a Pluggy. Não é aconselhamento financeiro. Mexe com dados sensíveis: leia a seção [Segurança](#segurança) antes de colocar na internet.
+
+## O que tem
+
+- **Visão geral**: patrimônio líquido, saldo, investido, dívidas, gastos do mês contra o anterior, entradas × saídas, assinaturas.
+- **Transações**: por dia, com busca e filtros (categoria, cartão, conta, tipo), parcelas e pendentes; categorias e regras editáveis.
+- **Faturas**: por mês de vencimento, com apelido por cartão e próximos 6 meses.
+- **Orçamento, metas e agenda**: limites por categoria, metas de economia e próximos vencimentos (faturas, contas fixas, empréstimos).
+- **Relatórios e exportação**: 12 meses por categoria e cartão; CSV (Excel/Planilhas) e página para salvar em PDF.
+- **Dividir gastos entre pessoas**: cada pessoa com seus cartões, com importação de extratos OFX.
+- **Assistente com IA**: local (Ollama, grátis, os dados não saem do PC), Claude ou Groq.
+- **Avisos**: e-mail diário e notificação push no celular (PWA) antes de faturas e contas vencerem.
+- **Modo demonstração**: "Esconder valores" (Shift+H) mascara valores, nomes e contas no servidor.
+- **Vários usuários** (na nuvem): cada pessoa com seus dados e suas credenciais da Pluggy, criptografadas no banco.
+
+## Como funciona
 
 ```
-Seu app (servidor)                         Pluggy                        Bancos
-──────────────────                         ──────                        ──────
-CLIENT_ID + CLIENT_SECRET ──POST /auth──▶  devolve apiKey (vale 2h)
-apiKey no header X-API-KEY ─────────────▶  /items/{id}         ◀── Open Finance ── Banco A
-                                           /accounts?itemId=               (via MeuPluggy) Banco B
-                                           /v2/transactions?accountId=
-                                           /bills?accountId=   (faturas do cartão)
-                                           /investments?itemId=
-                                           /loans?itemId=
+Seu app (servidor)                       Pluggy                      Bancos
+CLIENT_ID + CLIENT_SECRET ──auth──▶  devolve uma API key (vale 2 h)
+API key ──▶ /items, /accounts, /transactions, /bills, /investments, /loans ◀── Open Finance ── seus bancos
 ```
 
-- **Item** = uma conexão com uma instituição. Cada banco conectado via MeuPluggy é um item.
-  O ID de cada um aparece no topo da tela do item no dashboard.
-- **Account** = conta corrente (`BANK`) ou cartão (`CREDIT`) dentro do item.
-- **Transaction** = movimentação da conta. `type: DEBIT` é saída, `CREDIT` é entrada.
-  Vem paginado por cursor (`/v2/transactions`); o SDK (`fetchAllTransactions`) já percorre tudo.
-- **Connect Token / widget**: só é necessário para conectar contas *novas* pelo app
-  (o token vale 30 min e pode ir pro navegador). Como seus items já existem, o app busca
-  direto pelo ID e não precisa do widget agora.
-- **Webhooks**: a Pluggy avisa quando um item atualiza ou chegam transações novas
-  (`item/updated`, `transactions/created`...). Exigem uma URL pública (não funciona em
-  localhost). Por enquanto o app usa o botão **Sincronizar**.
-- **Frescor dos dados**: a conexão do Meu Pluggy renova uma vez por dia e recusa `PATCH /items/{id}`
-  (`MEU_PLUGGY_ITEM_UPDATE_NOT_ALLOWED`). O app mostra até quando vão os dados de cada banco.
+- **Item** é uma conexão com um banco. **Account** é uma conta corrente ou cartão dentro do item.
+- O `CLIENT_SECRET` só existe no servidor e nunca vai para o navegador.
+- Os bancos são conectados no dashboard da Pluggy (por exemplo, pelo [MeuPluggy](https://meu.pluggy.ai)); este app lê os items pelo ID.
+- No MeuPluggy os dados renovam uma vez por dia; o app mostra até quando vão os dados de cada banco.
 
-O segredo (`CLIENT_SECRET`) só é usado no servidor do Next.js e nunca vai para o navegador.
+## Rodando no seu PC
 
-## Rodando
+Precisa do **Node.js 22.23+ ou 24.22+** (exigência do `pluggy-sdk`).
 
-Precisa do **Node.js 22.23+ ou 24.22+** (exigência do `pluggy-sdk`). Veja com `node -v`.
+1. Crie uma conta em [pluggy.ai](https://pluggy.ai), crie uma aplicação e copie o **Client ID** e o **Client Secret**. Conecte seus bancos e anote o ID de cada item.
+2. Instale e configure:
 
-```bash
-npm install
-copy .env.example .env.local   # no Windows (ou: cp .env.example .env.local)
-```
+   ```bash
+   git clone https://github.com/magnosillas/financa-open.git
+   cd financa-open
+   npm install
+   cp .env.example .env.local      # no Windows: copy .env.example .env.local
+   ```
 
-Abra o `.env.local` e preencha:
+3. Preencha no `.env.local`: `PLUGGY_CLIENT_ID`, `PLUGGY_CLIENT_SECRET` e `PLUGGY_ITEM_IDS` (separados por vírgula).
+4. Rode:
 
-- `PLUGGY_CLIENT_ID` e `PLUGGY_CLIENT_SECRET`: Dashboard da Pluggy → Aplicações → sua aplicação.
-- `PLUGGY_ITEM_IDS`: já vem com os dois IDs dos seus items.
-- `ANTHROPIC_API_KEY` (opcional): só se quiser usar o Claude no lugar da IA local.
+   ```bash
+   npm run dev
+   ```
 
-Depois:
+5. Abra http://localhost:3333 e clique em **Sincronizar**. Os dados ficam em `data/` (ignorada pelo git), só no seu PC.
 
-```bash
-npm run dev
-```
+Para usar sempre, `npm run build` e depois `npm start` (no Windows, `iniciar.cmd` faz isso). Para abrir no celular sem expor na internet, use uma rede privada como o [Tailscale](https://tailscale.com) (`tailscale serve --bg 3333`); nunca `tailscale funnel`, que deixa público.
 
-Abra http://localhost:3333 e clique em **Sincronizar**. Os dados ficam salvos em
-`data/snapshot.json` (só no seu PC).
+### IA do assistente
 
-## IA na nuvem (Groq)
+Configure `AI_PROVIDER` no `.env.local`:
 
-Para o assistente funcionar no site (Vercel) sem depender do PC: crie uma chave em console.groq.com/keys e defina `AI_PROVIDER=groq` e `GROQ_API_KEY` (marque Sensitive). `GROQ_MODEL` (opcional: o app escolhe sozinho um modelo que a sua chave enxerga se esse não existir) troca o modelo (padrão `llama-3.3-70b-versatile`; confira no console quais modelos o plano grátis ainda oferece).
+| Valor | O que é | Variáveis |
+|---|---|---|
+| `ollama` (padrão) | Modelo local, grátis, nada sai do PC. Instale o [Ollama](https://ollama.com) e rode `ollama pull qwen3:4b`. | `OLLAMA_URL`, `OLLAMA_MODEL` |
+| `anthropic` | Claude | `ANTHROPIC_API_KEY` |
+| `groq` | Nuvem, plano grátis | `GROQ_API_KEY`, `GROQ_MODEL` |
+| `off` | Desligado | |
 
-O que sai do app: a cada pergunta, um resumo pequeno (saldos, faturas, totais por mês e categoria) mais o texto que você digita. Para detalhes, a IA chama ferramentas do app (`buscar_transacoes`, `resumo_do_mes`, `faturas`, em `lib/aiTools.ts`) e só o que elas devolvem (até 40 transações por consulta, com nome do estabelecimento e final do cartão) sai também. Pelos termos da Groq, isso não é usado para treinar modelos, mas passa por uma empresa a mais. Nunca vão as credenciais da Pluggy. Para mandar só totais e categorias (sem ferramentas, sem transações, nomes ou números), defina `AI_PRIVATE=1`. Sem streaming: a resposta aparece inteira.
+Com Anthropic ou Groq, a cada pergunta vai um resumo (saldos, faturas, totais por mês e categoria) e o que as ferramentas do assistente devolverem (até 40 transações por consulta, com nome do estabelecimento e final do cartão). Com `AI_PRIVATE=1` vão só totais e categorias. As credenciais da Pluggy nunca saem. Modelos pequenos erram conta: os totais vêm prontos do app, mas confira valores importantes nas telas.
 
-A tela do assistente mostra o uso do plano grátis (pedidos do dia e tokens do minuto), lido dos cabeçalhos que a Groq devolve a cada resposta.
+## Publicando a sua própria versão (Vercel)
 
-## IA local (Ollama)
+Pensado para uma instalação sua (e, se quiser, de poucas pessoas de confiança).
 
-O assistente usa por padrão um modelo local: é grátis e os dados não saem do PC.
+1. **Fork** deste repositório e importe na [Vercel](https://vercel.com).
+2. **Banco**: adicione um Postgres (por exemplo, Neon pela aba Storage). Isso cria a `DATABASE_URL`. Sem banco, a nuvem não guarda nada.
+3. **Proteção com Cloudflare Access** (obrigatória na nuvem): coloque o domínio do app atrás do [Cloudflare Zero Trust Access](https://developers.cloudflare.com/cloudflare-one/policies/access/) liberando só os seus e-mails. Copie o domínio da equipe e o **AUD** da aplicação para `CF_ACCESS_TEAM_DOMAIN` e `CF_ACCESS_AUD`. Na Vercel, sem eles o app responde 503 e não mostra nada.
+4. **Variáveis de ambiente** na Vercel (marque as secretas como *Sensitive*):
+   - `SECRETS_KEY`: `openssl rand -base64 32` (criptografa as credenciais da Pluggy no banco)
+   - `CRON_SECRET`: `openssl rand -hex 32` (protege a sincronização diária)
+   - `ADMIN_EMAILS`: o seu e-mail
+   - `AI_PROVIDER=groq` e `GROQ_API_KEY` (ou `off`; o Ollama só existe no PC)
+   - opcionais: `SMTP_*` e `APP_URL` para e-mails, `AI_PRIVATE=1`
+5. **Deploy**. Abra o site, entre pelo Cloudflare Access e cadastre as credenciais da Pluggy em **Minha conta** (ficam criptografadas no banco). O `vercel.json` já agenda a sincronização diária (`/api/cron/sync`); ajuste a região e o horário se quiser.
 
-1. Instale o [Ollama](https://ollama.com) e deixe aberto.
-2. Rode `ollama pull qwen3:4b`.
+A lista completa de variáveis está em [`.env.example`](.env.example).
 
-No `.env.local`: `AI_PROVIDER` (`ollama` ou `anthropic`), `OLLAMA_URL` e `OLLAMA_MODEL`.
-Reinicie o app depois de mudar. Modelos pequenos erram contas: os totais vêm prontos do app,
-mas confira valores importantes nas outras telas.
+### Notificações no celular
 
-## Telas
+Em **Minha conta**, "Ativar notificações neste aparelho". Precisa de https e, no iPhone, do app instalado na tela inicial. As chaves VAPID são geradas sozinhas na primeira vez e guardadas no banco (a privada criptografada com `SECRETS_KEY`).
 
-**Só meus gastos / Todos**, no topo, tira ou inclui as compras dos cartões de outras pessoas (o dono de
-cada cartão é definido em Faturas). Em Transações, clique na transação para ver os detalhes, trocar a categoria ou criar uma nova (salva em `data/categories.json`); regras ficam em
-`data/rules.json`. O app sincroniza ao abrir, se os dados tiverem mais de 3h, e a cada 6h ligado.
+## Segurança
 
-O mês escolhido no topo vale para todas as telas. **Esconder valores** (Shift+H) liga o modo
-demonstração: valores, nomes e números de conta são mascarados no servidor.
-
-- **Visão geral**: patrimônio líquido, saldo, investido, dívidas, gastos do mês vs mês
-  anterior, gastos por categoria, entradas × saídas de 6 meses, onde mais gastou e
-  gastos recorrentes (assinaturas).
-- **Transações**: por dia, com busca e filtros de categoria, cartão, conta e tipo; mostra parcelas e pendentes.
-- **Faturas**: fatura pelo mês de vencimento, com a conta do banco (anterior, pagamentos, compras,
-  encargos, estornos), subtotal e apelido por cartão (salvo em `data/cards.json`) e próximos 6 meses.
-- **Agenda**: próximos 60 dias de faturas, recorrentes e empréstimos.
-- **Relatórios**: 12 meses de gastos por categoria e por cartão.
-- **Dividir gastos entre pessoas** (em Regras e extratos): cada pessoa com seus cartões, em `data/people.json`. Desligado, ou com uma pessoa só,
-  tudo conta como do usuário e o botão "Só meus gastos" some.
-- **Regras e extratos**: importa faturas em OFX (pela tela ou da pasta `data/import/ofx`, salvas em `data/ofx.json`), pergunta de quem são
-  as compras que o app não soube decidir, e guarda as lojas com dono fixo, para quando não há cartão (`data/owners.json`) e as palavras de cada categoria (`data/keywords.json`).
-- **Orçamento**: limite mensal por categoria ou cartão (salvo em `data/budgets.json`).
-- **Contas e cartões**: status das conexões, saldos, cofrinhos e limite utilizado.
-- **Investimentos e dívidas**: posições de investimento e empréstimos com saldo devedor.
-- **Assistente**: chat com IA (local por padrão) que lê um resumo dos seus dados ("quanto gastei com
-  delivery?", "quais assinaturas eu pago?"). As conversas ficam salvas em `data/chats/`, só no seu PC.
-
-Pagamento de fatura, transferência entre contas suas e aplicação/resgate são marcados como
-"interna" e não entram como gasto/renda, para a fatura não ser contada duas vezes.
+- **Nunca** publique este app sem autenticação: ele mostra todo o seu histórico financeiro. Em casa, use rede privada; na nuvem, Cloudflare Access (ou outra camada equivalente).
+- Nunca commite `.env.local` nem a pasta `data/`: ambos já estão no `.gitignore`.
+- Se uma chave vazar (Pluggy, Groq, SMTP, banco), gere outra no painel do serviço e atualize as variáveis.
+- Antes de abrir um PR ou issue, confira que não há dados reais em prints ou logs.
 
 ## Estrutura
 
 ```
-lib/pluggy.ts     cliente da Pluggy (auth automática)
+app/              páginas (App Router) e rotas de API (/api/sync, /api/chat, /api/cron/sync, ...)
+components/       componentes de interface
+lib/pluggy.ts     cliente da Pluggy e credenciais de cada usuário
 lib/sync.ts       busca items, contas, transações, faturas, investimentos e empréstimos
-lib/store.ts      salva/lê data/snapshot.json
-lib/categories.ts grupos de categoria, de onde cada categoria da Pluggy vai e busca pelas palavras de cada uma
-lib/analytics.ts  cálculos (patrimônio, por categoria, recorrentes, tradução de categorias)
-lib/context.ts    resumo em texto para o assistente
-app/              páginas e rotas de API (/api/sync, /api/summary, /api/chat)
+lib/store.ts      persistência (arquivos em data/ no PC, Postgres na nuvem)
+lib/analytics.ts  cálculos de patrimônio, categorias e recorrentes
+lib/ai*.ts        assistente (provedores e ferramentas)
+proxy.ts          proteção por Cloudflare Access
 ```
 
-## Próximos passos possíveis
+Testes dos cálculos: `node --test lib/analytics.test.mjs`.
 
-- Banco SQLite e histórico de saldos/patrimônio ao longo do tempo.
-- Widget Pluggy Connect para adicionar outras contas pelo próprio app.
-- Deploy (ex.: Vercel) com webhooks para atualizar sozinho, protegido por senha.
+## Contribuindo
 
-## No celular
+Issues e PRs são bem-vindos. Mantenha o foco em privacidade: nada de telemetria, e nenhum dado financeiro real em testes, exemplos ou capturas de tela.
 
-O app fica em https://<seu-pc>.<sua-tailnet>.ts.net só para aparelhos na mesma conta do Tailscale (`tailscale serve --bg 3333`).
-Para desligar: `tailscale serve reset`. Nunca use `tailscale funnel`, que deixa público.
-O app roda a versão pronta: depois de mudar o código, rode `npm run build` e reinicie.
+## Licença
 
-## Notificações no celular (push)
-
-Em Minha conta, "Ativar notificações neste aparelho". Os avisos do cron diário (fatura vencendo, orçamento, conta fixa cobrando) chegam como notificação, além do e-mail. Precisa de https (a nuvem) e, no iPhone, do app instalado na tela inicial. As chaves VAPID são geradas sozinhas na primeira vez e guardadas no banco (a privada criptografada com `SECRETS_KEY`); para usar as suas, defina `VAPID_PUBLIC_KEY` e `VAPID_PRIVATE_KEY` (e `VAPID_SUBJECT`, por padrão o `APP_URL`).
-
-## Metas, exportar
-
-Metas de economia em `/metas` (valor, prazo, cofrinho do banco ligado; o app calcula quanto guardar por mês a partir da sobra média). Relatórios tem "Exportar": planilha CSV (abre no Excel e Planilhas) e uma página para salvar em PDF.
+[MIT](LICENSE).
