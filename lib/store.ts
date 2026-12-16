@@ -12,6 +12,7 @@ import { assignOwners, type Owners } from "./owners";
 import { ALONE, checkPeople, isSplit, ownersIn, ownersOut, withOwners, type People } from "./people";
 import type { RecurringMarks } from "./recurring";
 import type { Budgets } from "./budgets";
+import type { Goal } from "./goals";
 import type { Cards, Snapshot } from "./types";
 
 export async function readSnapshot(): Promise<Snapshot | null> {
@@ -114,6 +115,9 @@ export const writeBudgets = (b: Budgets) => writeJson("budgets.json", b);
 
 export const readOwners = async () => ownersIn(await readPeople(), await readJson<Owners>("owners.json", { overrides: {}, rules: [] }));
 export const writeOwners = async (o: Owners) => writeJson("owners.json", ownersOut(await readPeople(), o));
+
+export const readGoals = () => readJson<Goal[]>("goals.json", []);
+export const writeGoals = (g: Goal[]) => writeJson("goals.json", g);
 
 export const readRecurring = () => readJson<RecurringMarks>("recurring.json", {});
 export const writeRecurring = (m: RecurringMarks) => writeJson("recurring.json", m);

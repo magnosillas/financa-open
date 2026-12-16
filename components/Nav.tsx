@@ -1,6 +1,6 @@
 "use client";
 import {
-  CalendarDays, ChartColumn, ChevronLeft, ChevronRight, CreditCard, Landmark, LayoutDashboard, List, Menu, MessageCircle, Moon, PanelLeft,
+  CalendarDays, ChartColumn, ChevronLeft, ChevronRight, CreditCard, Flag, Landmark, LayoutDashboard, List, Menu, MessageCircle, Moon, PanelLeft,
   PiggyBank, SlidersHorizontal, Sun, Target, User,
 } from "lucide-react";
 import Link from "next/link";
@@ -16,6 +16,7 @@ const PAGES = [
   ["/transacoes", "Transações", List],
   ["/faturas", "Faturas", CreditCard],
   ["/orcamento", "Orçamento", Target],
+  ["/metas", "Metas", Flag],
   ["/agenda", "Agenda", CalendarDays],
   ["/relatorios", "Relatórios", ChartColumn],
   ["/contas", "Contas e cartões", Landmark],
