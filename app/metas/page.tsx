@@ -30,7 +30,7 @@ export default async function Metas() {
         {need > 0 && <> As metas com prazo pedem <b>{brl(need)}</b> por mês{need > surplus ? ", mais do que sobra: ajuste um prazo ou um valor." : ", e cabe na sua sobra."}</>}
       </p>
       {!hidden && (
-        <ActionForm action={addGoal} done="Meta criada" className="filters">
+        <ActionForm action={addGoal} done="Meta criada" className="filters form-stack">
           <input name="name" required maxLength={60} placeholder="Nome (ex.: viagem, reserva)" aria-label="Nome da meta" />
           <input name="target" type="number" inputMode="decimal" min="0.01" step="0.01" required placeholder="Quanto quer juntar (R$)" aria-label="Valor da meta em reais" />
           <input name="saved" type="number" inputMode="decimal" min="0" step="0.01" placeholder="Já guardado (R$)" aria-label="Já guardado em reais" />
@@ -58,7 +58,7 @@ export default async function Metas() {
           </div>
           {!hidden && (
             <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 10 }}>
-              <ActionForm action={addSaved} done="Valor somado" className="filters">
+              <ActionForm action={addSaved} done="Valor somado" className="filters form-stack">
                 <input type="hidden" name="id" value={g.id} />
                 <input name="delta" type="number" inputMode="decimal" step="0.01" required placeholder="Guardei (R$)" aria-label="Valor guardado agora" />
                 <button>Somar</button>

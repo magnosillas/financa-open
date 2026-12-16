@@ -24,7 +24,7 @@ export default async function Orcamento({ searchParams }: { searchParams: Promis
       <h1>Orçamento de {monthLabel(month)}</h1>
       <p className="muted">O limite vale para cada mês. {split && (mine ? "Contando só os seus gastos." : "Contando os gastos de todos.")}</p>
       {!hidden && (
-        <ActionForm action={saveBudget} done="Limite salvo" className="filters">
+        <ActionForm action={saveBudget} done="Limite salvo" className="filters form-stack">
           <select name="target" aria-label="Categoria ou cartão" required defaultValue="">
             <option value="" disabled>Categoria ou cartão</option>
             <optgroup label="Categorias">

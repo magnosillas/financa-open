@@ -1,6 +1,7 @@
 "use client";
 import { Info } from "lucide-react";
-import { useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import type { GroqPanel } from "@/lib/ai";
 import Chat from "./Chat";
 import ChatList from "./ChatList";
@@ -37,6 +38,39 @@ export default function Assistant(p: { id: string; initial: Msg[]; chats: Item[]
   const [info, setInfo] = useState(false);
   const [more, setMore] = useState(false);
   const [unsaved, setUnsaved] = useState(false);
+  const [list, setList] = useState(false);
+  const router = useRouter();
+  const mes = useSearchParams().get("mes");
+  const wrap = useRef<HTMLDivElement>(null);
+  useEffect(() => setList(false), [p.id]);
+
+  // Celular: o chat ocupa só a parte visível da tela (acima da barra de baixo, ou acima do teclado, que esconde a barra).
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 767px)");
+    const vv = window.visualViewport;
+    const fit = () => {
+      const el = wrap.current?.querySelector<HTMLElement>(".chat");
+      if (!el) return;
+      if (!mq.matches || !vv) { el.style.removeProperty("height"); document.documentElement.removeAttribute("data-kb"); return; }
+      const kb = window.innerHeight - vv.height > 120;
+      document.documentElement.toggleAttribute("data-kb", kb);
+      const tab = kb ? 0 : document.querySelector<HTMLElement>(".tabbar")?.offsetHeight ?? 0;
+      const top = el.getBoundingClientRect().top + window.scrollY;
+      el.style.height = `${Math.max(220, vv.pageTop + vv.height - tab - top - 8)}px`;
+    };
+    fit();
+    const t = setTimeout(fit, 300); // depois das fontes e do layout assentarem
+    vv?.addEventListener("resize", fit);
+    vv?.addEventListener("scroll", fit);
+    window.addEventListener("resize", fit);
+    return () => {
+      clearTimeout(t);
+      vv?.removeEventListener("resize", fit);
+      vv?.removeEventListener("scroll", fit);
+      window.removeEventListener("resize", fit);
+      document.documentElement.removeAttribute("data-kb");
+    };
+  }, [info, p.id, unsaved]);
 
   // Depois de cada resposta, lê do servidor o que ficou gravado: a lista não depende de recarregar a página.
   async function sync() {
@@ -56,7 +90,7 @@ export default function Assistant(p: { id: string; initial: Msg[]; chats: Item[]
       <div className="ai-bar">
         <div className="ai-id">
           <b>{p.label}</b>
-          <span className="muted">· {p.short}</span>
+          <span className="muted ai-short">· {p.short}</span>
           <button type="button" className="icon" aria-label="Como seus dados são usados" aria-expanded={info} onClick={() => setInfo(!info)}><Info size={18} /></button>
         </div>
         {panel && (
@@ -67,18 +101,25 @@ export default function Assistant(p: { id: string; initial: Msg[]; chats: Item[]
                 <Meter label="Tokens no minuto" used={u.tokensLimit - u.tokensLeft} limit={u.tokensLimit} note="Lido no último pedido; zera a cada minuto" />
               </>
             ) : <span className="muted">Uso do plano grátis: aparece depois da primeira pergunta</span>}
-            <span className="muted">Detalhes</span>
+            <span className="muted ai-more">Detalhes</span>
           </button>
         )}
       </div>
-      {info && <div className="card ai-info">{p.detail.map((t, i) => <p key={i}>{t}</p>)}</div>}
-      <div className="assistant">
-        <div>
+      {info && <div className="card ai-info"><p><b>{p.short}</b></p>{p.detail.map((t, i) => <p key={i}>{t}</p>)}</div>}
+      <div className="chats-bar">
+        <button type="button" className="ghost" onClick={() => setList(true)}>Conversas ({chats.length})</button>
+        <button type="button" onClick={() => router.push(`/assistente?chat=${crypto.randomUUID()}${mes ? `&mes=${mes}` : ""}`)}>Nova conversa</button>
+      </div>
+      <div className="assistant" ref={wrap}>
+        <div className="chats-side">
           <ChatList open={p.id} chats={chats} />
           {unsaved && <div className="muted" style={{ marginTop: 8 }}>Não consegui confirmar que esta conversa foi gravada no servidor.</div>}
         </div>
         <Chat key={p.id} id={p.id} initial={p.initial} onDone={sync} />
       </div>
+      <Drawer open={list} onClose={() => setList(false)} title="Conversas">
+        <ChatList open={p.id} chats={chats} />
+      </Drawer>
       {panel && (
         <Drawer open={more} onClose={() => setMore(false)} title="Uso da Groq">
           <div className="usage">

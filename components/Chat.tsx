@@ -1,6 +1,6 @@
 "use client";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Md from "./Md";
 
 type Msg = { role: "user" | "assistant"; content: string };
@@ -21,6 +21,8 @@ export default function Chat({ id, initial, onDone }: { id: string; initial: Msg
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const box = useRef<HTMLDivElement>(null);
+
+  useEffect(() => { box.current?.scrollTo(0, box.current.scrollHeight); }, []); // abre a conversa já no fim
 
   async function send(text: string) {
     if (!text.trim() || busy) return;
@@ -83,7 +85,8 @@ export default function Chat({ id, initial, onDone }: { id: string; initial: Msg
         }}
       >
         <textarea
-          rows={2}
+          rows={1}
+          enterKeyHint="send"
           value={input}
           placeholder="Pergunte sobre seu dinheiro…"
           onChange={(e) => setInput(e.target.value)}
@@ -94,7 +97,7 @@ export default function Chat({ id, initial, onDone }: { id: string; initial: Msg
             }
           }}
         />
-        <button disabled={busy}>Enviar</button>
+        <button disabled={busy} aria-label="Enviar">Enviar</button>
       </form>
     </div>
   );
