@@ -241,7 +241,7 @@ details > summary { cursor: pointer; }
 /* assistente */
 .ai-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s3); margin-bottom: var(--s4); padding: 6px 8px 6px 16px; background: var(--panel); border-radius: var(--r-control); }
 .ai-id { display: flex; align-items: center; gap: 6px; min-width: 0; } .ai-id button.icon { width: 32px; height: 32px; }
-.ai-usage { display: flex; align-items: center; gap: var(--s4); background: transparent; border: 0; padding: 4px 8px; cursor: pointer; text-align: left; border-radius: var(--r-control); }
+.ai-usage { color: var(--text); font-weight: 500; display: flex; align-items: center; gap: var(--s4); background: transparent; border: 0; padding: 4px 8px; cursor: pointer; text-align: left; border-radius: var(--r-control); }
 .ai-usage:hover { background: var(--panel2); }
 .meter { display: grid; gap: 4px; min-width: 150px; font-size: var(--fs-s); } .meter > div:first-child { display: flex; justify-content: space-between; gap: 10px; }
 .bar > div.hot { background: var(--red); }
