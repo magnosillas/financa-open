@@ -108,7 +108,7 @@ const fromCategory = (c: string | null | undefined) => (c?.startsWith("g:") ? c.
 export function isInternal(t: Transaction): boolean {
   // Categoria escolhida pelo usuário decide sozinha, sem olhar a descrição.
   if (t.bankCategory !== undefined) return fromCategory(t.category) === "interno";
-  if (t.operationType === "PAGAMENTO_FATURA") return true;
+  if (t.internalWhy || t.operationType === "PAGAMENTO_FATURA") return true;
   return fromCategory(t.category) === "interno" || INTERNAL_RE.test(t.description ?? "");
 }
 
@@ -120,7 +120,7 @@ export const isVague = (t: Transaction) => !t.category || VAGUE.has(t.category);
  */
 export function classify(t: Transaction, words: Words): { group: string; why: string; sure: boolean } {
   if (t.bankCategory !== undefined) return { group: fromCategory(t.category), why: "você escolheu", sure: true };
-  if (isInternal(t)) return { group: "interno", why: "só muda dinheiro de lugar", sure: true };
+  if (isInternal(t)) return { group: "interno", why: t.internalWhy ?? "só muda dinheiro de lugar", sure: true };
   const vague = isVague(t);
   const purchase = t.type === "DEBIT" || !!t.creditCardMetadata;
   const found = purchase && vague ? findWord(t.merchant?.name || t.description || "", words) : undefined;

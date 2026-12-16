@@ -8,6 +8,7 @@ import { GROUPS, type Group, type Words } from "./categories";
 import defaultWords from "./keywords.json";
 import { mergeStatements, setAccounts, parseOfx, type Statement } from "./ofx";
 import { applyRules, assignGroups, type Rules } from "./rules";
+import { markTransfers, type Own } from "./transfers";
 import { assignOwners, type Owners } from "./owners";
 import { ALONE, checkPeople, isSplit, ownersIn, ownersOut, withOwners, type People } from "./people";
 import type { RecurringMarks } from "./recurring";
@@ -29,6 +30,7 @@ export async function readSnapshot(): Promise<Snapshot | null> {
     assignOwners(s, split ? owners : { overrides: {}, rules: [] }, cards); // antes das regras: elas podem valer só para um cartão
     if (!split) for (const t of s.transactions) delete t.owner, delete t.ownerWhy, delete t.ownerOpen, delete t.ownerHint;
     applyRules(s.transactions, rules);
+    markTransfers(s, await readJson<Own>("own.json", { match: [] }));
     assignGroups(s.transactions, words);
     s.groups = [...GROUPS, ...custom];
     s.recurring = marks;

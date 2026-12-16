@@ -20,7 +20,7 @@ import type { RecurringMarks } from "./recurring";
  */
 export type Transaction = PluggyTransaction & {
   bankCategory?: string | null; owner?: string; ownerWhy?: string; ownerOpen?: boolean; ownerHint?: { owner: string; why: string };
-  group?: string; groupWhy?: string; learned?: boolean;
+  group?: string; groupWhy?: string; learned?: boolean; internalWhy?: string;
   purchaseId?: string; memo?: string; inApp?: boolean; ofx?: boolean;
 };
 
