@@ -36,7 +36,7 @@ API key ──▶ /items, /accounts, /transactions, /bills, /investments, /loans
 
 Precisa do **Node.js 22.23+ ou 24.22+** (exigência do `pluggy-sdk`).
 
-1. Crie uma conta em [pluggy.ai](https://pluggy.ai), crie uma aplicação e copie o **Client ID** e o **Client Secret**. Conecte seus bancos e anote o ID de cada item.
+1. Crie a conta na Pluggy, a aplicação e conecte seus bancos (ou use o modo demo). Passo a passo em **[docs/pluggy.md](docs/pluggy.md)**: você sai com **Client ID**, **Client Secret** e o ID de cada item.
 2. Instale e configure:
 
    ```bash
@@ -58,6 +58,8 @@ Precisa do **Node.js 22.23+ ou 24.22+** (exigência do `pluggy-sdk`).
 Para usar sempre, `npm run build` e depois `npm start` (no Windows, `iniciar.cmd` faz isso). Para abrir no celular sem expor na internet, use uma rede privada como o [Tailscale](https://tailscale.com) (`tailscale serve --bg 3333`); nunca `tailscale funnel`, que deixa público.
 
 ### IA do assistente
+
+Guia da Groq (conta, chave e limites do plano grátis): **[docs/groq.md](docs/groq.md)**.
 
 Configure `AI_PROVIDER` no `.env.local`:
 
@@ -85,7 +87,7 @@ Pensado para uma instalação sua (e, se quiser, de poucas pessoas de confiança
    - opcionais: `SMTP_*` e `APP_URL` para e-mails, `AI_PRIVATE=1`
 5. **Deploy**. Abra o site, entre pelo Cloudflare Access e cadastre as credenciais da Pluggy em **Minha conta** (ficam criptografadas no banco). O `vercel.json` já agenda a sincronização diária (`/api/cron/sync`); ajuste a região e o horário se quiser.
 
-A lista completa de variáveis está em [`.env.example`](.env.example).
+Guias: [Pluggy](docs/pluggy.md) e [Groq](docs/groq.md). A lista completa de variáveis está em [`.env.example`](.env.example).
 
 ### Notificações no celular
 
