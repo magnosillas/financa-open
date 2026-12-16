@@ -1,9 +1,9 @@
 import "server-only";
 
-/** AI_PROVIDER manda; sem ele, usa a Anthropic se houver chave e o Ollama se não houver. */
-export function aiProvider(): "ollama" | "anthropic" {
+/** AI_PROVIDER manda (off desliga a IA, para a nuvem); sem ele, usa a Anthropic se houver chave e o Ollama se não houver. */
+export function aiProvider(): "ollama" | "anthropic" | "off" {
   const p = process.env.AI_PROVIDER?.trim();
-  if (p === "ollama" || p === "anthropic") return p;
+  if (p === "ollama" || p === "anthropic" || p === "off") return p;
   return process.env.ANTHROPIC_API_KEY ? "anthropic" : "ollama";
 }
 export const ollamaUrl = () => process.env.OLLAMA_URL || "http://localhost:11434";

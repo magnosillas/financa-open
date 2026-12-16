@@ -1,4 +1,4 @@
-import { askOllama } from "@/lib/ai";
+import { aiProvider, askOllama } from "@/lib/ai";
 import { addMonths, brl, byCategory, monthly, parseMonth, today } from "@/lib/analytics";
 import { forecast } from "@/lib/forecast";
 import { privacy } from "@/lib/privacy";
@@ -15,6 +15,7 @@ Use apenas os fatos dados. Copie os valores exatamente como estão e não faça 
 Não dê conselhos de investimento.`;
 
 export async function POST(req: Request) {
+  if (aiProvider() === "off") return Response.json({ error: "A IA está desligada neste ambiente." }, { status: 403 });
   if ((await privacy()).hidden) return Response.json({ error: "Desligado no modo demonstração." }, { status: 403 });
   const loaded = await loadView();
   if (!loaded) return Response.json({ error: "Sincronize os dados primeiro." }, { status: 400 });

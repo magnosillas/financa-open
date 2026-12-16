@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { aiProvider } from "@/lib/ai";
 import Alerts from "@/components/Alerts";
 import BudgetRow from "@/components/BudgetRow";
 import CategoryIcon from "@/components/CategoryIcon";
@@ -189,7 +190,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ m
           <div className="line"><span>Empréstimos</span><Money tone="auto">{brl(-o.loanDebt)}</Money></div>
         </section>
 
-        {!hidden && (
+        {!hidden && aiProvider() !== "off" && (
           <section className="card">
             <h2>Resumo da IA</h2>
             {summary ? (

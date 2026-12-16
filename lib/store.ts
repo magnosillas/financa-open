@@ -2,6 +2,7 @@ import "server-only";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { DATA_DIR } from "./config";
+import { kvGet, kvPut } from "./kv";
 import { overview, today } from "./analytics";
 import { GROUPS, type Group, type Words } from "./categories";
 import defaultWords from "./keywords.json";
@@ -18,7 +19,9 @@ export async function readSnapshot(): Promise<Snapshot | null> {
     await Promise.all([readRules(), readCustomGroups(), readRecurring(), readOwners(), readCards(), readWords(), readStatements(), readPeople()]);
   const split = isSplit(people);
   try {
-    const s = JSON.parse(await fs.readFile(dataFile("snapshot.json"), "utf8")) as Snapshot;
+    const raw = await kvGet("snapshot.json");
+    if (!raw) return null;
+    const s = JSON.parse(raw) as Snapshot;
     // Compra internacional vem em amount na moeda original; o app inteiro soma em reais.
     inReais(s);
     mergeStatements(s, statements);
@@ -81,29 +84,14 @@ export async function importFolder(): Promise<number> {
 /** O arquivo como foi gravado, sem regras nem conversão. Corrompido dá erro, para a sincronização não apagar o histórico. */
 export const readRawSnapshot = () => readJson<Snapshot | null>("snapshot.json", null);
 
-const dataFile = (name: string) => path.join(DATA_DIR, name);
-
 async function readJson<T>(name: string, empty: T): Promise<T> {
-  try {
-    return JSON.parse(await fs.readFile(dataFile(name), "utf8")) as T;
-  } catch (e) {
-    if ((e as NodeJS.ErrnoException).code === "ENOENT") return empty;
-    throw e; // arquivo corrompido: não apaga o que o usuário salvou gravando por cima
-  }
+  const raw = await kvGet(name);
+  return raw === null ? empty : (JSON.parse(raw) as T); // corrompido dá erro: não apaga o que o usuário salvou gravando por cima
 }
 
-async function writeJson(name: string, value: unknown): Promise<void> {
-  const tmp = dataFile(name) + ".tmp";
-  await fs.writeFile(tmp, JSON.stringify(value, null, 2));
-  await fs.rename(tmp, dataFile(name));
-}
+const writeJson = (name: string, value: unknown) => kvPut(name, JSON.stringify(value, null, 2));
 
-export async function writeSnapshot(s: Snapshot): Promise<void> {
-  await fs.mkdir(DATA_DIR, { recursive: true });
-  const tmp = dataFile("snapshot.json") + ".tmp";
-  await fs.writeFile(tmp, JSON.stringify(s));
-  await fs.rename(tmp, dataFile("snapshot.json"));
-}
+export const writeSnapshot = (s: Snapshot) => kvPut("snapshot.json", JSON.stringify(s));
 
 export const readPeople = () => readJson<People>("people.json", ALONE);
 export const writePeople = async (p: People) => writeJson("people.json", checkPeople(p));

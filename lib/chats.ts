@@ -1,7 +1,5 @@
 import "server-only";
-import { promises as fs } from "node:fs";
-import path from "node:path";
-import { DATA_DIR } from "./config";
+import { kvDelete, kvGet, kvList, kvPut } from "./kv";
 
 export type Msg = { role: "user" | "assistant"; content: string };
 export type SavedChat = {
@@ -13,24 +11,23 @@ export type SavedChat = {
   messages: Msg[];
 };
 
-const DIR = path.join(DATA_DIR, "chats");
 // O id vira nome de arquivo: só aceita UUID.
 export const isChatId = (id: unknown): id is string =>
   typeof id === "string" && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id);
-const file = (id: string) => path.join(DIR, `${id}.json`);
+const key = (id: string) => `chats/${id}.json`;
 
 export async function readChat(id: string): Promise<SavedChat | null> {
   if (!isChatId(id)) return null;
   try {
-    return JSON.parse(await fs.readFile(file(id), "utf8")) as SavedChat;
+    return JSON.parse((await kvGet(key(id))) ?? "null") as SavedChat | null;
   } catch {
     return null;
   }
 }
 
 export async function listChats(): Promise<SavedChat[]> {
-  const names = await fs.readdir(DIR).catch(() => [] as string[]);
-  const chats = await Promise.all(names.filter((n) => n.endsWith(".json")).map((n) => readChat(n.slice(0, -5))));
+  const names = await kvList("chats");
+  const chats = await Promise.all(names.filter((n) => n.endsWith(".json")).map((n) => readChat(n.slice(7, -5))));
   return chats.filter((c) => c !== null).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
 
@@ -46,12 +43,9 @@ export async function saveChat(id: string, month: string, messages: Msg[]): Prom
     month,
     messages,
   };
-  await fs.mkdir(DIR, { recursive: true });
-  const tmp = file(id) + ".tmp";
-  await fs.writeFile(tmp, JSON.stringify(chat, null, 2));
-  await fs.rename(tmp, file(id));
+  await kvPut(key(id), JSON.stringify(chat, null, 2));
 }
 
 export async function deleteChat(id: string): Promise<void> {
-  if (isChatId(id)) await fs.rm(file(id), { force: true });
+  if (isChatId(id)) await kvDelete(key(id));
 }

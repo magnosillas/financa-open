@@ -17,6 +17,13 @@ export default async function Assistente({ searchParams }: { searchParams: Promi
         <div className="card empty">Desligado no modo demonstração, porque as respostas citam valores reais. Clique em Mostrar valores para usar.</div>
       </>
     );
+  if (aiProvider() === "off")
+    return (
+      <>
+        <h1>Assistente</h1>
+        <div className="card empty">A IA está desligada neste ambiente (ela roda só no PC, com o Ollama).</div>
+      </>
+    );
   const { chat, mes } = await searchParams;
   // Toda conversa tem id na URL desde o começo: recarregar a página não perde nada.
   if (!isChatId(chat)) redirect(`/assistente?${new URLSearchParams({ chat: randomUUID(), ...(mes && { mes }) })}`);
