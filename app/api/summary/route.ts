@@ -32,8 +32,8 @@ export async function POST(req: Request) {
     `Gastos: ${brl(cur.expense)}. No mês anterior inteiro: ${brl(prev.expense)}.`,
     `Entradas: ${brl(cur.income)}. No mês anterior inteiro: ${brl(prev.income)}.`,
     ...byCategory(view, month).slice(0, 5).map((c) => `Categoria ${c.name}: ${brl(c.total)}; no mês anterior: ${brl(prevCats.get(c.id) ?? 0)}.`),
-    // Avisos citam estabelecimentos e bancos: não vão para a nuvem.
-    ...(aiProvider() === "groq" ? [] : (await loadAlerts(loaded, month)).open.map((a) => `Aviso: ${a.text}`)),
+    // Avisos citam estabelecimentos: com AI_PRIVATE=1 não vão para a nuvem.
+    ...(aiProvider() === "groq" && process.env.AI_PRIVATE === "1" ? [] : (await loadAlerts(loaded, month)).open.map((a) => `Aviso: ${a.text}`)),
   ];
   if (current) {
     const p = forecast(view);

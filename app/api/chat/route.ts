@@ -30,7 +30,7 @@ export async function POST(req: Request) {
   const context = (compact: boolean, safe = false) => financialContext(loaded, { compact, safe, month });
   const save = (answer: string) => saveChat(chatId, month, [...messages, { role: "assistant", content: answer }]);
   if (aiProvider() === "ollama") return saveAtEnd(await ollamaChat(context(true), messages, req.signal), save);
-  if (aiProvider() === "groq") return saveAtEnd(await groqChat(context(true, true), messages, req.signal), save);
+  if (aiProvider() === "groq") return saveAtEnd(await groqChat(context(true, process.env.AI_PRIVATE === "1"), messages, req.signal), save);
   const client = new Anthropic(); // lê ANTHROPIC_API_KEY (ou login do `ant auth login`)
 
   const stream = client.beta.messages.stream({
@@ -168,12 +168,12 @@ async function ollamaChat(context: string, messages: Msg[], signal: AbortSignal)
   return new Response(body, { headers: { "Content-Type": "text/plain; charset=utf-8" } });
 }
 
-/** Groq: recebe só o contexto "safe" (totais e categorias, sem nomes nem números). Stream no formato SSE da OpenAI. */
+/** Groq: recebe o mesmo contexto compacto do Ollama (ou a versão "safe", só totais, com AI_PRIVATE=1). Stream no formato SSE da OpenAI. */
 async function groqChat(context: string, messages: Msg[], signal: AbortSignal) {
   let r: Response;
   try {
     r = await groqFetch(
-      [{ role: "system", content: `${SYSTEM_LOCAL}\nPor privacidade você não recebe a lista de transações: se a pergunta pedir uma compra específica, diga que não tem esse detalhe.\n\n${context}` }, ...messages.slice(-10)],
+      [{ role: "system", content: `${SYSTEM_LOCAL}\n\n${context}` }, ...messages.slice(-10)],
       true,
       signal,
     );

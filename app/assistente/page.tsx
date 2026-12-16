@@ -5,7 +5,7 @@ import ChatList from "@/components/ChatList";
 import { monthLabel } from "@/lib/analytics";
 import { isChatId, listChats, readChat } from "@/lib/chats";
 import { privacy } from "@/lib/privacy";
-import { aiProvider, groqModel, ollamaModel } from "@/lib/ai";
+import { aiProvider, groqModel, ollamaModel, readGroqUsage } from "@/lib/ai";
 
 export const dynamic = "force-dynamic";
 
@@ -29,6 +29,7 @@ export default async function Assistente({ searchParams }: { searchParams: Promi
   if (!isChatId(chat)) redirect(`/assistente?${new URLSearchParams({ chat: randomUUID(), ...(mes && { mes }) })}`);
   const [saved, chats] = await Promise.all([readChat(chat), listChats()]);
   const provider = aiProvider();
+  const usage = provider === "groq" ? await readGroqUsage() : null;
   return (
     <>
       <h1>Assistente</h1>
@@ -36,7 +37,17 @@ export default async function Assistente({ searchParams }: { searchParams: Promi
         {provider === "ollama"
           ? `IA local: ${ollamaModel()} (Ollama). Modelos pequenos erram: confira os valores nas outras telas.`
           : provider === "groq"
-            ? `IA na nuvem: ${groqModel()} (Groq). Vão só totais, categorias e datas: nunca transações, nomes, números de conta ou cartão. O que você digitar na pergunta também é enviado. Confira os valores nas outras telas.`
+            ? <>
+                <b>IA na nuvem: Groq</b> ({groqModel()}). {process.env.AI_PRIVATE === "1"
+                  ? "Vão só totais, categorias e datas: sem transações, nomes nem números de conta ou cartão."
+                  : "Cada pergunta envia à Groq um resumo dos seus dados, com cartões e transações recentes."}{" "}
+                Pelos termos da Groq, o que você envia não é usado para treinar modelos. Confira os valores nas outras telas.
+                <div style={{ marginTop: 6 }}>
+                  {usage
+                    ? <>Uso do plano grátis: {usage.requestsLimit - usage.requestsLeft} de {usage.requestsLimit} pedidos hoje; {usage.tokensLimit - usage.tokensLeft} de {usage.tokensLimit} tokens neste minuto (visto às {new Date(usage.at).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" })}).</>
+                    : "Uso do plano grátis: aparece depois da primeira pergunta."}
+                </div>
+              </>
             : "IA: Claude (Anthropic). Um resumo dos seus dados é enviado para a API."}
       </div>
       <div className="assistant">

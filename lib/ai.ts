@@ -1,4 +1,6 @@
 import "server-only";
+import { kvGet, kvPut } from "./kv";
+import { withTenant } from "./tenant";
 
 /** AI_PROVIDER manda (off desliga a IA; groq usa a nuvem da Groq, só com resumos); sem ele, usa a Anthropic se houver chave e o Ollama se não houver. */
 export function aiProvider(): "ollama" | "anthropic" | "groq" | "off" {
@@ -32,16 +34,32 @@ export const groqModel = () => process.env.GROQ_MODEL || "llama-3.3-70b-versatil
 type Turn = { role: "system" | "user" | "assistant"; content: string };
 
 /** Chamada à Groq (API compatível com a da OpenAI). Devolve a Response crua; quem chama trata o erro e o stream. */
-export function groqFetch(messages: Turn[], stream: boolean, signal?: AbortSignal): Promise<Response> {
+export async function groqFetch(messages: Turn[], stream: boolean, signal?: AbortSignal): Promise<Response> {
   const key = process.env.GROQ_API_KEY;
   if (!key) throw new Error("Configure GROQ_API_KEY para usar a IA na nuvem.");
-  return fetch(process.env.GROQ_URL || "https://api.groq.com/openai/v1/chat/completions", {
+  const r = await fetch(process.env.GROQ_URL || "https://api.groq.com/openai/v1/chat/completions", {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
     signal: signal ?? AbortSignal.timeout(60_000),
     body: JSON.stringify({ model: groqModel(), messages, stream, temperature: 0.3, max_tokens: 1500 }),
   });
+  await saveUsage(r.headers);
+  return r;
 }
+
+/** O limite é da chave, não de cada pessoa: guarda no tenant de sistema o que a Groq informou no último pedido. */
+export type GroqUsage = { requestsLimit: number; requestsLeft: number; tokensLimit: number; tokensLeft: number; resetRequests: string; at: string };
+const usageTenant = <T>(fn: () => Promise<T>) => withTenant("_system", fn);
+
+async function saveUsage(h: Headers) {
+  const n = (k: string) => Number(h.get(k));
+  if (!h.get("x-ratelimit-limit-requests")) return;
+  const u: GroqUsage = { requestsLimit: n("x-ratelimit-limit-requests"), requestsLeft: n("x-ratelimit-remaining-requests"), tokensLimit: n("x-ratelimit-limit-tokens"), tokensLeft: n("x-ratelimit-remaining-tokens"), resetRequests: h.get("x-ratelimit-reset-requests") ?? "", at: new Date().toISOString() };
+  await usageTenant(() => kvPut("groq-usage.json", JSON.stringify(u))).catch(() => {});
+}
+
+export const readGroqUsage = async (): Promise<GroqUsage | null> =>
+  usageTenant(async () => JSON.parse((await kvGet("groq-usage.json")) ?? "null")).catch(() => null);
 
 export const groqError = async (r: Response) =>
   r.status === 401 ? "A chave da Groq foi recusada (GROQ_API_KEY)."
