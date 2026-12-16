@@ -1,0 +1,94 @@
+"use client";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useRef, useState } from "react";
+
+type Msg = { role: "user" | "assistant"; content: string };
+
+const SUGESTOES = [
+  "Quanto gastei esse mês e com o quê?",
+  "Quais assinaturas eu estou pagando?",
+  "Comparando com o mês passado, onde gastei mais?",
+  "Quanto vai vir na próxima fatura de cada cartão?",
+  "Quanto eu ainda devo nos empréstimos?",
+  "Me dá 3 ideias pra economizar com base nos meus gastos",
+];
+
+export default function Chat({ id, initial }: { id: string; initial: Msg[] }) {
+  const router = useRouter();
+  const mes = useSearchParams().get("mes");
+  const [msgs, setMsgs] = useState<Msg[]>(initial);
+  const [input, setInput] = useState("");
+  const [busy, setBusy] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+
+  async function send(text: string) {
+    if (!text.trim() || busy) return;
+    const next: Msg[] = [...msgs, { role: "user", content: text.trim() }];
+    setMsgs([...next, { role: "assistant", content: "" }]);
+    setInput("");
+    setBusy(true);
+    try {
+      const r = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ messages: next, mes, chatId: id }),
+      });
+      if (!r.ok || !r.body) {
+        const j = await r.json().catch(() => ({}));
+        throw new Error(j.error ?? r.statusText);
+      }
+      const reader = r.body.getReader();
+      const dec = new TextDecoder();
+      let acc = "";
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        acc += dec.decode(value, { stream: true });
+        setMsgs([...next, { role: "assistant", content: acc }]);
+        box.current?.scrollTo(0, box.current.scrollHeight);
+      }
+      router.refresh(); // atualiza a lista de conversas
+    } catch (e) {
+      setMsgs([...next, { role: "assistant", content: `Erro: ${(e as Error).message}` }]);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="chat">
+      <div className="msgs" ref={box}>
+        {msgs.length === 0 && (
+          <div className="sugs">
+            {SUGESTOES.map((s) => (
+              <button key={s} onClick={() => send(s)}>{s}</button>
+            ))}
+          </div>
+        )}
+        {msgs.map((m, i) => (
+          <div key={i} className={`m ${m.role}`}>{m.content || "…"}</div>
+        ))}
+      </div>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          send(input);
+        }}
+      >
+        <textarea
+          rows={2}
+          value={input}
+          placeholder="Pergunte sobre seu dinheiro…"
+          onChange={(e) => setInput(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.shiftKey) {
+              e.preventDefault();
+              send(input);
+            }
+          }}
+        />
+        <button disabled={busy}>Enviar</button>
+      </form>
+    </div>
+  );
+}

@@ -1,0 +1,46 @@
+import { randomUUID } from "node:crypto";
+import { redirect } from "next/navigation";
+import Chat from "@/components/Chat";
+import ChatList from "@/components/ChatList";
+import { monthLabel } from "@/lib/analytics";
+import { isChatId, listChats, readChat } from "@/lib/chats";
+import { privacy } from "@/lib/privacy";
+import { aiProvider, ollamaModel } from "@/lib/ai";
+
+export const dynamic = "force-dynamic";
+
+export default async function Assistente({ searchParams }: { searchParams: Promise<{ chat?: string; mes?: string }> }) {
+  if ((await privacy()).hidden)
+    return (
+      <>
+        <h1>Assistente</h1>
+        <div className="card empty">Desligado no modo demonstração, porque as respostas citam valores reais. Clique em Mostrar valores para usar.</div>
+      </>
+    );
+  const { chat, mes } = await searchParams;
+  // Toda conversa tem id na URL desde o começo: recarregar a página não perde nada.
+  if (!isChatId(chat)) redirect(`/assistente?${new URLSearchParams({ chat: randomUUID(), ...(mes && { mes }) })}`);
+  const [saved, chats] = await Promise.all([readChat(chat), listChats()]);
+  const local = aiProvider() === "ollama";
+  return (
+    <>
+      <h1>Assistente</h1>
+      <div className="muted" style={{ marginBottom: 16 }}>
+        {local
+          ? `IA local: ${ollamaModel()} (Ollama). Modelos pequenos erram: confira os valores nas outras telas.`
+          : "IA: Claude (Anthropic). Um resumo dos seus dados é enviado para a API."}
+      </div>
+      <div className="assistant">
+        <ChatList
+          open={chat}
+          chats={chats.map((c) => ({
+            id: c.id,
+            title: c.title,
+            info: `${new Date(c.updatedAt).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}, sobre ${monthLabel(c.month)}`,
+          }))}
+        />
+        <Chat key={chat} id={chat} initial={saved?.messages ?? []} />
+      </div>
+    </>
+  );
+}

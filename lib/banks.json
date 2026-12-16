@@ -1,0 +1,4 @@
+[
+  { "match": "nu pagamentos|nubank", "name": "Nubank", "color": "#7a2bd0", "inApp": "nupay" },
+  { "match": "mercado ?pago", "name": "Mercado Pago", "color": "#0b6cae" }
+]

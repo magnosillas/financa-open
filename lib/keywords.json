@@ -1,0 +1,12 @@
+{
+  "restaurantes": ["burger*","hamburg*","pizza*","pastel*","lanch*","restaurante*","salgad*","acai*","padaria*","sorvet*"],
+  "transporte": ["posto","combustiv*","estacionamento*"],
+  "lazer": ["ingresso*","cinema*"],
+  "saude": ["farmacia*","drogaria*","farma","odonto*","clinica*"],
+  "cuidados": ["barbearia*","salao","cabel*"],
+  "pets": ["pet shop","petshop","veterin*"],
+  "mercado": ["atacarejo","atacad*","supermerc*","mercadinho","distribuidora*","convenienc*","hortifr*"],
+  "moradia": ["recarga efetuada","companhia ener*","lavanderia*","aluguel"],
+  "impostos": ["ministerio*","receita federal"],
+  "compras": ["loja","lojas"]
+}
