@@ -21,6 +21,14 @@ const SYSTEM_LOCAL = `${SYSTEM}
 Os totais abaixo (por mês, por categoria, saldos) já foram calculados pelo app: copie os valores como estão e nunca some as transações você mesmo.
 Se o total pedido não estiver pronto nos dados, diga que não tem esse total.`;
 
+const SYSTEM_GROQ = `${SYSTEM_LOCAL}
+Regras de rigor, obrigatórias:
+- Valor que não está no resumo você busca com as ferramentas antes de afirmar. Nunca estime nem invente.
+- Não conte a mesma coisa duas vezes: uma assinatura já está dentro da categoria Assinaturas, e uma categoria já está dentro do gasto total. Cada economia entra uma só vez, e só some itens distintos.
+- Antes de comparar uma economia com a renda ou o gasto, confira os dois números. Nunca diga que uma economia "cobre" o gasto sem a conta fechar.
+- O mês atual pode estar incompleto: para sugerir cortes, use também a média dos meses anteriores e diga quando um valor é parcial.
+- Formato: respostas curtas (até uns 150 palavras, salvo se pedirem detalhe), listas com "-", **negrito** só em valores e nomes-chave, sem tabelas.`;
+
 export async function POST(req: Request) {
   try {
     return await handle(req);
@@ -41,7 +49,7 @@ async function handle(req: Request) {
   const context = (compact: boolean, safe = false) => financialContext(loaded, { compact, safe, month });
   const save = (answer: string) => saveChat(chatId, month, [...messages, { role: "assistant", content: answer }]);
   if (aiProvider() === "ollama") return saveAtEnd(await ollamaChat(context(true), messages, req.signal), save);
-  if (aiProvider() === "groq") return saveAtEnd(await groqChat(loaded, month, messages, req.signal), save);
+  if (aiProvider() === "groq") return groqChat(loaded, month, messages, req.signal, save);
   const client = new Anthropic(); // lê ANTHROPIC_API_KEY (ou login do `ant auth login`)
 
   const stream = client.beta.messages.stream({
@@ -183,17 +191,22 @@ async function ollamaChat(context: string, messages: Msg[], signal: AbortSignal)
  * Groq: a IA recebe só um resumo pequeno e chama ferramentas para buscar o que a pergunta precisa (até 4 rodadas).
  * Sem streaming: a resposta final chega inteira. Com AI_PRIVATE=1 não há ferramentas: só o resumo "safe" (totais e categorias).
  */
-async function groqChat(loaded: Loaded, month: string, messages: Msg[], signal: AbortSignal) {
+async function groqChat(loaded: Loaded, month: string, messages: Msg[], signal: AbortSignal, save: (answer: string) => Promise<void>) {
   const priv = process.env.AI_PRIVATE === "1";
   const context = financialContext(loaded, { compact: true, safe: priv, tx: false, month });
-  const turns: Turn[] = [{ role: "system", content: `${SYSTEM_LOCAL}\n\n${context}` }, ...messages.slice(-10)];
+  const turns: Turn[] = [{ role: "system", content: `${SYSTEM_GROQ}\n\n${context}` }, ...messages.slice(-10)];
   try {
     for (let round = 0; round < 4; round++) {
       const r = await groqFetch(turns, false, signal, priv ? undefined : TOOLS);
       if (!r.ok) return Response.json({ error: await groqError(r) }, { status: 500 });
       const msg = ((await r.json()) as { choices?: { message?: { content?: string | null; tool_calls?: { id: string; function: { name: string; arguments: string } }[] } }[] }).choices?.[0]?.message;
       const calls = msg?.tool_calls;
-      if (!calls?.length) return new Response(msg?.content?.trim() || "(A IA não respondeu. Tente de novo.)", { headers: { "Content-Type": "text/plain; charset=utf-8" } });
+      if (!calls?.length) {
+        const answer = msg?.content?.trim() || "(A IA não respondeu. Tente de novo.)";
+        // Grava antes de responder: na Vercel nada garante rodar depois que a resposta sai.
+        const saved = await save(answer).then(() => "", () => "\n\n(Não consegui salvar esta conversa no histórico.)");
+        return new Response(answer + saved, { headers: { "Content-Type": "text/plain; charset=utf-8" } });
+      }
       turns.push({ role: "assistant", content: msg?.content ?? null, tool_calls: calls });
       for (const c of calls) {
         let out: string;

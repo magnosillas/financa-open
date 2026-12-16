@@ -1,6 +1,7 @@
 "use client";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useRef, useState } from "react";
+import Md from "./Md";
 
 type Msg = { role: "user" | "assistant"; content: string };
 
@@ -68,7 +69,7 @@ export default function Chat({ id, initial }: { id: string; initial: Msg[] }) {
           </div>
         )}
         {msgs.map((m, i) => (
-          <div key={i} className={`m ${m.role}`}>{m.content || "…"}</div>
+          <div key={i} className={`m ${m.role}`}>{!m.content ? "…" : m.role === "assistant" ? <Md text={m.content} /> : m.content}</div>
         ))}
       </div>
       <form

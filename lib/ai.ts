@@ -42,8 +42,29 @@ async function pickModel(key: string): Promise<boolean> {
   const next = PREFER.find((m) => ids.includes(m) && m !== picked) ?? ids.find((m) => /llama|gpt-oss/.test(m) && !/guard|whisper|tts|prompt/.test(m) && m !== picked);
   if (!next) return false;
   picked = next;
+  await usageTenant(() => kvPut("groq-model.json", JSON.stringify(next))).catch(() => {});
   return true;
 }
+
+type Bucket = { req: number; tok: number };
+export type GroqLog = { model: string; days: Record<string, Bucket>; hours: Record<string, Bucket> };
+const brTime = () => new Date().toLocaleString("sv-SE", { timeZone: "America/Sao_Paulo", hour12: false }); // AAAA-MM-DD HH:MM:SS
+
+/** Conta cada pedido à Groq por hora e por dia (a chave é uma só, então o painel vale para todos). */
+async function recordUse(model: string, tokens: number) {
+  const t = brTime();
+  const day = t.slice(0, 10), hour = t.slice(0, 13);
+  await usageTenant(async () => {
+    const log: GroqLog = JSON.parse((await kvGet("groq-log.json")) ?? "null") ?? { model, days: {}, hours: {} };
+    log.model = model;
+    for (const [m, k] of [[log.days, day], [log.hours, hour]] as const) (m[k] ??= { req: 0, tok: 0 }, m[k].req++, m[k].tok += tokens);
+    for (const k of Object.keys(log.days).sort().slice(0, -30)) delete log.days[k];
+    for (const k of Object.keys(log.hours).sort().slice(0, -72)) delete log.hours[k];
+    await kvPut("groq-log.json", JSON.stringify(log));
+  }).catch(() => {});
+}
+export const readGroqLog = async (): Promise<GroqLog | null> =>
+  usageTenant(async () => JSON.parse((await kvGet("groq-log.json")) ?? "null")).catch(() => null);
 
 export type Turn = { role: "system" | "user" | "assistant" | "tool"; content: string | null; tool_calls?: unknown; tool_call_id?: string };
 
@@ -51,6 +72,7 @@ export type Turn = { role: "system" | "user" | "assistant" | "tool"; content: st
 export async function groqFetch(messages: Turn[], stream: boolean, signal?: AbortSignal, tools?: readonly unknown[]): Promise<Response> {
   const key = process.env.GROQ_API_KEY;
   if (!key) throw new Error("Configure GROQ_API_KEY para usar a IA na nuvem.");
+  picked ??= await usageTenant(async () => JSON.parse((await kvGet("groq-model.json")) ?? "null") as string | null).catch(() => null) ?? undefined;
   const call = () =>
     fetch(process.env.GROQ_URL || "https://api.groq.com/openai/v1/chat/completions", {
       method: "POST",
@@ -66,6 +88,9 @@ export async function groqFetch(messages: Turn[], stream: boolean, signal?: Abor
     r = await call();
   }
   await saveUsage(r.headers);
+  let tokens = 0;
+  if (r.ok && !stream) tokens = ((await r.clone().json().catch(() => null)) as { usage?: { total_tokens?: number } } | null)?.usage?.total_tokens ?? 0;
+  await recordUse(groqModel(), tokens);
   return r;
 }
 
