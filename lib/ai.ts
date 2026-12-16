@@ -31,17 +31,17 @@ export async function askOllama(system: string, user: string): Promise<string> {
 
 export const groqModel = () => process.env.GROQ_MODEL || "llama-3.3-70b-versatile";
 
-type Turn = { role: "system" | "user" | "assistant"; content: string };
+export type Turn = { role: "system" | "user" | "assistant" | "tool"; content: string | null; tool_calls?: unknown; tool_call_id?: string };
 
 /** Chamada à Groq (API compatível com a da OpenAI). Devolve a Response crua; quem chama trata o erro e o stream. */
-export async function groqFetch(messages: Turn[], stream: boolean, signal?: AbortSignal): Promise<Response> {
+export async function groqFetch(messages: Turn[], stream: boolean, signal?: AbortSignal, tools?: readonly unknown[]): Promise<Response> {
   const key = process.env.GROQ_API_KEY;
   if (!key) throw new Error("Configure GROQ_API_KEY para usar a IA na nuvem.");
   const r = await fetch(process.env.GROQ_URL || "https://api.groq.com/openai/v1/chat/completions", {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
     signal: signal ?? AbortSignal.timeout(60_000),
-    body: JSON.stringify({ model: groqModel(), messages, stream, temperature: 0.3, max_tokens: 1500 }),
+    body: JSON.stringify({ model: groqModel(), messages, stream, temperature: 0.3, max_tokens: 1500, ...(tools && { tools, tool_choice: "auto" }) }),
   });
   await saveUsage(r.headers);
   return r;

@@ -4,7 +4,9 @@ import { financialContext } from "@/lib/context";
 import { parseMonth } from "@/lib/analytics";
 import { saveChat, type Msg } from "@/lib/chats";
 import { privacy } from "@/lib/privacy";
-import { aiProvider, groqError, groqFetch, ollamaModel, ollamaUrl } from "@/lib/ai";
+import { aiProvider, groqError, groqFetch, ollamaModel, ollamaUrl, type Turn } from "@/lib/ai";
+import { runTool, TOOLS } from "@/lib/aiTools";
+import type { Loaded } from "@/lib/view";
 
 export const dynamic = "force-dynamic";
 
@@ -39,7 +41,7 @@ async function handle(req: Request) {
   const context = (compact: boolean, safe = false) => financialContext(loaded, { compact, safe, month });
   const save = (answer: string) => saveChat(chatId, month, [...messages, { role: "assistant", content: answer }]);
   if (aiProvider() === "ollama") return saveAtEnd(await ollamaChat(context(true), messages, req.signal), save);
-  if (aiProvider() === "groq") return saveAtEnd(await groqChat(context(true, process.env.AI_PRIVATE === "1"), messages, req.signal), save);
+  if (aiProvider() === "groq") return saveAtEnd(await groqChat(loaded, month, messages, req.signal), save);
   const client = new Anthropic(); // lê ANTHROPIC_API_KEY (ou login do `ant auth login`)
 
   const stream = client.beta.messages.stream({
@@ -177,48 +179,30 @@ async function ollamaChat(context: string, messages: Msg[], signal: AbortSignal)
   return new Response(body, { headers: { "Content-Type": "text/plain; charset=utf-8" } });
 }
 
-/** Groq: recebe o mesmo contexto compacto do Ollama (ou a versão "safe", só totais, com AI_PRIVATE=1). Stream no formato SSE da OpenAI. */
-async function groqChat(context: string, messages: Msg[], signal: AbortSignal) {
-  let r: Response;
+/**
+ * Groq: a IA recebe só um resumo pequeno e chama ferramentas para buscar o que a pergunta precisa (até 4 rodadas).
+ * Sem streaming: a resposta final chega inteira. Com AI_PRIVATE=1 não há ferramentas: só o resumo "safe" (totais e categorias).
+ */
+async function groqChat(loaded: Loaded, month: string, messages: Msg[], signal: AbortSignal) {
+  const priv = process.env.AI_PRIVATE === "1";
+  const context = financialContext(loaded, { compact: true, safe: priv, tx: false, month });
+  const turns: Turn[] = [{ role: "system", content: `${SYSTEM_LOCAL}\n\n${context}` }, ...messages.slice(-10)];
   try {
-    r = await groqFetch(
-      [{ role: "system", content: `${SYSTEM_LOCAL}\n\n${context}` }, ...messages.slice(-10)],
-      true,
-      signal,
-    );
+    for (let round = 0; round < 4; round++) {
+      const r = await groqFetch(turns, false, signal, priv ? undefined : TOOLS);
+      if (!r.ok) return Response.json({ error: await groqError(r) }, { status: 502 });
+      const msg = ((await r.json()) as { choices?: { message?: { content?: string | null; tool_calls?: { id: string; function: { name: string; arguments: string } }[] } }[] }).choices?.[0]?.message;
+      const calls = msg?.tool_calls;
+      if (!calls?.length) return new Response(msg?.content?.trim() || "(A IA não respondeu. Tente de novo.)", { headers: { "Content-Type": "text/plain; charset=utf-8" } });
+      turns.push({ role: "assistant", content: msg?.content ?? null, tool_calls: calls });
+      for (const c of calls) {
+        let out: string;
+        try { out = runTool(c.function.name, JSON.parse(c.function.arguments || "{}"), loaded); } catch (e) { out = `Erro na ferramenta: ${(e as Error).message}`; }
+        turns.push({ role: "tool", tool_call_id: c.id, content: out.slice(0, 6000) });
+      }
+    }
+    return new Response("(A IA fez consultas demais sem concluir. Reformule a pergunta.)", { headers: { "Content-Type": "text/plain; charset=utf-8" } });
   } catch (e) {
     return Response.json({ error: (e as Error).message }, { status: 503 });
   }
-  if (!r.ok || !r.body) return Response.json({ error: await groqError(r) }, { status: 502 });
-
-  const encoder = new TextEncoder();
-  const reader = r.body.getReader();
-  const decoder = new TextDecoder();
-  const body = new ReadableStream({
-    async start(controller) {
-      const send = (line: string) => {
-        if (!line.startsWith("data:") || line.includes("[DONE]")) return;
-        const j = JSON.parse(line.slice(5)) as { choices?: { delta?: { content?: string }; finish_reason?: string }[] };
-        const c = j.choices?.[0];
-        if (c?.delta?.content) controller.enqueue(encoder.encode(c.delta.content));
-        if (c?.finish_reason === "length") controller.enqueue(encoder.encode("\n\n(Resposta cortada por tamanho.)"));
-      };
-      try {
-        let buf = "";
-        for (;;) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          const lines = (buf + decoder.decode(value, { stream: true })).split("\n");
-          buf = lines.pop() ?? "";
-          lines.forEach(send);
-        }
-        send(buf);
-      } catch (e) {
-        if (!signal.aborted) controller.enqueue(encoder.encode(`\n\nErro da Groq: ${(e as Error).message}`));
-      } finally {
-        if (!signal.aborted) controller.close();
-      }
-    },
-  });
-  return new Response(body, { headers: { "Content-Type": "text/plain; charset=utf-8" } });
 }

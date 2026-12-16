@@ -40,7 +40,7 @@ export default async function Assistente({ searchParams }: { searchParams: Promi
             ? <>
                 <b>IA na nuvem: Groq</b> ({groqModel()}). {process.env.AI_PRIVATE === "1"
                   ? "Vão só totais, categorias e datas: sem transações, nomes nem números de conta ou cartão."
-                  : "Cada pergunta envia à Groq um resumo dos seus dados, com cartões e transações recentes."}{" "}
+                  : "Cada pergunta envia à Groq um resumo pequeno; para detalhes ela consulta suas transações, faturas e totais sob demanda, e só o que a consulta devolve sai do app."}{" "}
                 Pelos termos da Groq, o que você envia não é usado para treinar modelos. Confira os valores nas outras telas.
                 <div style={{ marginTop: 6 }}>
                   {usage

@@ -31,7 +31,7 @@ import {
  */
 export function financialContext(
   { s, view, mine, cards: info }: { s: Snapshot; view: Snapshot; mine: boolean; cards: Cards },
-  { compact = false, safe = false, month = parseMonth(undefined) } = {},
+  { compact = false, safe = false, tx = true, month = parseMonth(undefined) } = {},
 ): string {
   const o = overview(s);
   const acc = new Map(s.accounts.map((a) => [a.id, a]));
@@ -89,6 +89,8 @@ export function financialContext(
 
   lines.push("\n# Gastos recorrentes detectados");
   for (const r of subscriptions(view).slice(0, 20)) lines.push(`- ${r.name}: ${brl(r.amount)}/mês (última cobrança ${r.last}, próxima perto de ${r.next})`);
+
+  if (!tx) return lines.join("\n") + "\n\n(A lista de transações não vem aqui: use as ferramentas buscar_transacoes, resumo_do_mes e faturas para consultar o que a pergunta precisa.)";
 
   const since = new Date();
   const days = compact ? 30 : 120;
