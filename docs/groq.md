@@ -32,7 +32,7 @@ Para mandar **só totais e categorias** (sem transações, nomes ou números), u
 
 ## 4. Limites do plano grátis
 
-Os limites são por modelo e por organização, e **mudam com o tempo**. Confira os valores atuais no console da Groq (página de limites) e na [documentação de rate limits](https://console.groq.com/docs/rate-limits). Eles são expressos em:
+Os limites são por modelo e por organização, e **mudam com o tempo**. Confira os valores atuais do seu plano em [console.groq.com/settings/limits](https://console.groq.com/settings/limits) (menu Settings > Limits, precisa estar logado) e na [documentação de rate limits](https://console.groq.com/docs/rate-limits). Eles são expressos em:
 
 - **RPM / RPD**: pedidos por minuto / por dia
 - **TPM / TPD**: tokens por minuto / por dia
