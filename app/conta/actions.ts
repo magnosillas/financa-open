@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { addUser, me, removeUser, setRole } from "@/lib/accounts";
 import { sendMail } from "@/lib/mail";
 import { clearCredentials, saveCredentials } from "@/lib/pluggy";
+import { removeSub, saveSub, sendPush } from "@/lib/push";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 
@@ -41,4 +42,14 @@ export async function testMail() {
 export async function toggleAdmin(form: FormData) {
   await setRole(str(form, "email"), str(form, "role") === "admin" ? "user" : "admin");
   revalidatePath("/conta");
+}
+
+export async function subscribePush(sub: string) {
+  await saveSub(JSON.parse(sub));
+}
+export async function unsubscribePush(endpoint: string) {
+  await removeSub(endpoint);
+}
+export async function testPush() {
+  if (!(await sendPush("Minhas Finanças", "Teste: as notificações estão funcionando neste aparelho.", "/conta"))) throw new Error("Nenhum aparelho recebeu. Ative as notificações de novo.");
 }

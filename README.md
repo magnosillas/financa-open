@@ -130,3 +130,11 @@ app/              páginas e rotas de API (/api/sync, /api/summary, /api/chat)
 O app fica em https://<seu-pc>.<sua-tailnet>.ts.net só para aparelhos na mesma conta do Tailscale (`tailscale serve --bg 3333`).
 Para desligar: `tailscale serve reset`. Nunca use `tailscale funnel`, que deixa público.
 O app roda a versão pronta: depois de mudar o código, rode `npm run build` e reinicie.
+
+## Notificações no celular (push)
+
+Em Minha conta, "Ativar notificações neste aparelho". Os avisos do cron diário (fatura vencendo, orçamento, conta fixa cobrando) chegam como notificação, além do e-mail. Precisa de https (a nuvem) e, no iPhone, do app instalado na tela inicial. As chaves VAPID são geradas sozinhas na primeira vez e guardadas no banco (a privada criptografada com `SECRETS_KEY`); para usar as suas, defina `VAPID_PUBLIC_KEY` e `VAPID_PRIVATE_KEY` (e `VAPID_SUBJECT`, por padrão o `APP_URL`).
+
+## Metas, exportar
+
+Metas de economia em `/metas` (valor, prazo, cofrinho do banco ligado; o app calcula quanto guardar por mês a partir da sobra média). Relatórios tem "Exportar": planilha CSV (abre no Excel e Planilhas) e uma página para salvar em PDF.

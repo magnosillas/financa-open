@@ -3,12 +3,15 @@ import { credentials } from "@/lib/pluggy";
 import { readRawSnapshot } from "@/lib/store";
 import { withTenant } from "@/lib/tenant";
 import InstallHint from "@/components/InstallHint";
+import PushToggle from "@/components/PushToggle";
+import { vapidPublicKey } from "@/lib/push";
 import { ActionForm } from "@/components/Toaster";
 import { dropUser, inviteUser, toggleAdmin, removePluggy, savePluggy, testMail } from "./actions";
 
 export const dynamic = "force-dynamic";
 
 export default async function Conta() {
+  const vapid = await vapidPublicKey().catch(() => null);
   const who = await me();
   const creds = await credentials();
   const users = who.admin ? await readUsers() : [];
@@ -38,6 +41,14 @@ export default async function Conta() {
         <h2>Instalar no celular</h2>
         <InstallHint />
       </section>
+
+      {vapid && (
+        <section className="card" style={{ marginBottom: 16 }}>
+          <h2>Notificações no celular</h2>
+          <p className="muted">Os avisos (fatura vencendo, orçamento estourando, conta fixa cobrando) chegam como notificação neste aparelho, além do e-mail. Ative em cada aparelho que quiser.</p>
+          <PushToggle publicKey={vapid} />
+        </section>
+      )}
 
       {who.admin && (
         <section className="card">
