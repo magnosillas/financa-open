@@ -136,14 +136,14 @@ async function ollamaChat(context: string, messages: Msg[], signal: AbortSignal)
       }),
     });
   } catch {
-    return Response.json({ error: "O Ollama não respondeu. Abra o Ollama e tente de novo." }, { status: 503 });
+    return Response.json({ error: "O Ollama não respondeu. Abra o Ollama e tente de novo." }, { status: 500 });
   }
   if (!r.ok || !r.body) {
     const error =
       r.status === 404
         ? `Modelo não encontrado. Rode: ollama pull ${model}`
         : `Erro do Ollama (${r.status}): ${await r.text()}`;
-    return Response.json({ error }, { status: 502 });
+    return Response.json({ error }, { status: 500 });
   }
 
   const encoder = new TextEncoder();
@@ -190,7 +190,7 @@ async function groqChat(loaded: Loaded, month: string, messages: Msg[], signal: 
   try {
     for (let round = 0; round < 4; round++) {
       const r = await groqFetch(turns, false, signal, priv ? undefined : TOOLS);
-      if (!r.ok) return Response.json({ error: await groqError(r) }, { status: 502 });
+      if (!r.ok) return Response.json({ error: await groqError(r) }, { status: 500 });
       const msg = ((await r.json()) as { choices?: { message?: { content?: string | null; tool_calls?: { id: string; function: { name: string; arguments: string } }[] } }[] }).choices?.[0]?.message;
       const calls = msg?.tool_calls;
       if (!calls?.length) return new Response(msg?.content?.trim() || "(A IA não respondeu. Tente de novo.)", { headers: { "Content-Type": "text/plain; charset=utf-8" } });
@@ -203,6 +203,6 @@ async function groqChat(loaded: Loaded, month: string, messages: Msg[], signal: 
     }
     return new Response("(A IA fez consultas demais sem concluir. Reformule a pergunta.)", { headers: { "Content-Type": "text/plain; charset=utf-8" } });
   } catch (e) {
-    return Response.json({ error: (e as Error).message }, { status: 503 });
+    return Response.json({ error: (e as Error).message }, { status: 500 });
   }
 }

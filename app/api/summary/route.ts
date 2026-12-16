@@ -42,11 +42,11 @@ export async function POST(req: Request) {
 
   try {
     const text = checkedBullets(await askAI(SYSTEM, facts.join("\n")), facts.join("\n")).join("\n");
-    if (!text) return Response.json({ error: "A IA não devolveu um resumo confiável. Tente de novo." }, { status: 502 });
+    if (!text) return Response.json({ error: "A IA não devolveu um resumo confiável. Tente de novo." }, { status: 500 });
     await writeSummaries({ ...(await readSummaries()), [`${month}:${scope}`]: { text, createdAt: new Date().toISOString() } });
     return Response.json({ ok: true });
   } catch (e) {
     const offline = e instanceof TypeError; // fetch não conectou
-    return Response.json({ error: offline && aiProvider() === "ollama" ? "O Ollama não respondeu. Abra o Ollama e tente de novo." : (e as Error).message }, { status: 502 });
+    return Response.json({ error: offline && aiProvider() === "ollama" ? "O Ollama não respondeu. Abra o Ollama e tente de novo." : (e as Error).message }, { status: 500 });
   }
 }
