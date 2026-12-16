@@ -20,6 +20,15 @@ Os totais abaixo (por mês, por categoria, saldos) já foram calculados pelo app
 Se o total pedido não estiver pronto nos dados, diga que não tem esse total.`;
 
 export async function POST(req: Request) {
+  try {
+    return await handle(req);
+  } catch (e) {
+    console.error("chat:", e);
+    return Response.json({ error: `Erro interno: ${(e as Error).message || "sem detalhe"}` }, { status: 500 });
+  }
+}
+
+async function handle(req: Request) {
   if (aiProvider() === "off") return Response.json({ error: "A IA está desligada neste ambiente." }, { status: 403 });
   if ((await privacy()).hidden) return Response.json({ error: "Assistente desligado no modo demonstração." }, { status: 403 });
   const loaded = await loadView();

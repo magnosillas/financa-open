@@ -34,8 +34,10 @@ export default function Chat({ id, initial }: { id: string; initial: Msg[] }) {
         body: JSON.stringify({ messages: next, mes, chatId: id }),
       });
       if (!r.ok || !r.body) {
-        const j = await r.json().catch(() => ({}));
-        throw new Error(j.error ?? r.statusText);
+        const raw = await r.text().catch(() => "");
+        let msg = "";
+        try { msg = JSON.parse(raw).error; } catch { /* corpo não é JSON */ }
+        throw new Error(msg || `HTTP ${r.status}${raw ? `: ${raw.replace(/<[^>]*>/g, " ").trim().slice(0, 200)}` : ""}`);
       }
       const reader = r.body.getReader();
       const dec = new TextDecoder();
