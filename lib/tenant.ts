@@ -13,10 +13,7 @@ export const withTenant = <T>(t: string, fn: () => Promise<T>) => als.run(t, fn)
 export async function tenant(): Promise<string> {
   const t = als.getStore();
   if (t) return t;
-  let email: string | null = null;
-  try {
-    email = (await headers()).get(EMAIL_HEADER);
-  } catch {} // fora de uma requisição (timer local)
+  const email = (await headers()).get(EMAIL_HEADER); // sem try/catch: no build o Next precisa ver este erro para tornar a página dinâmica
   if (email) return email.toLowerCase();
   if (authOn()) throw new Error("Sem identidade: o acesso exige login.");
   return "default";

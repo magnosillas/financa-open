@@ -2,9 +2,10 @@
 export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
   const { syncAll } = await import("./lib/sync");
+  const { withTenant } = await import("./lib/tenant");
   const { syncEveryHours } = await import("./lib/config");
   setInterval(
-    () => syncAll().catch((e) => console.error("Sincronização automática:", (e as Error).message)),
+    () => withTenant("default", syncAll).catch((e) => console.error("Sincronização automática:", (e as Error).message)),
     syncEveryHours() * 60 * 60 * 1000,
   );
 }
