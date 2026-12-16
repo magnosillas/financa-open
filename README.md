@@ -60,7 +60,7 @@ Abra http://localhost:3333 e clique em **Sincronizar**. Os dados ficam salvos em
 
 ## IA na nuvem (Groq)
 
-Para o assistente funcionar no site (Vercel) sem depender do PC: crie uma chave em console.groq.com/keys e defina `AI_PROVIDER=groq` e `GROQ_API_KEY` (marque Sensitive). `GROQ_MODEL` troca o modelo (padrão `llama-3.3-70b-versatile`; confira no console quais modelos o plano grátis ainda oferece).
+Para o assistente funcionar no site (Vercel) sem depender do PC: crie uma chave em console.groq.com/keys e defina `AI_PROVIDER=groq` e `GROQ_API_KEY` (marque Sensitive). `GROQ_MODEL` (opcional: o app escolhe sozinho um modelo que a sua chave enxerga se esse não existir) troca o modelo (padrão `llama-3.3-70b-versatile`; confira no console quais modelos o plano grátis ainda oferece).
 
 O que sai do app: a cada pergunta, um resumo pequeno (saldos, faturas, totais por mês e categoria) mais o texto que você digita. Para detalhes, a IA chama ferramentas do app (`buscar_transacoes`, `resumo_do_mes`, `faturas`, em `lib/aiTools.ts`) e só o que elas devolvem (até 40 transações por consulta, com nome do estabelecimento e final do cartão) sai também. Pelos termos da Groq, isso não é usado para treinar modelos, mas passa por uma empresa a mais. Nunca vão as credenciais da Pluggy. Para mandar só totais e categorias (sem ferramentas, sem transações, nomes ou números), defina `AI_PRIVATE=1`. Sem streaming: a resposta aparece inteira.
 

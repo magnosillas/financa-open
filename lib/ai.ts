@@ -29,7 +29,21 @@ export async function askOllama(system: string, user: string): Promise<string> {
   return ((await r.json()) as { message?: { content?: string } }).message?.content ?? "";
 }
 
-export const groqModel = () => process.env.GROQ_MODEL || "llama-3.3-70b-versatile";
+// Modelo em uso: o escolhido automaticamente (cache em memória) ou GROQ_MODEL como preferência inicial.
+let picked: string | undefined;
+export const groqModel = () => picked || process.env.GROQ_MODEL || "openai/gpt-oss-120b";
+const PREFER = ["openai/gpt-oss-120b", "llama-3.3-70b-versatile", "openai/gpt-oss-20b", "meta-llama/llama-4-scout-17b-16e-instruct", "llama-3.1-8b-instant"];
+
+/** Pergunta à Groq quais modelos a chave enxerga e escolhe o melhor com suporte a ferramentas. */
+async function pickModel(key: string): Promise<boolean> {
+  const r = await fetch(process.env.GROQ_MODELS_URL || "https://api.groq.com/openai/v1/models", { headers: { Authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(15_000) });
+  if (!r.ok) return false;
+  const ids = ((await r.json()) as { data?: { id: string; active?: boolean }[] }).data?.filter((m) => m.active !== false).map((m) => m.id) ?? [];
+  const next = PREFER.find((m) => ids.includes(m) && m !== picked) ?? ids.find((m) => /llama|gpt-oss/.test(m) && !/guard|whisper|tts|prompt/.test(m) && m !== picked);
+  if (!next) return false;
+  picked = next;
+  return true;
+}
 
 export type Turn = { role: "system" | "user" | "assistant" | "tool"; content: string | null; tool_calls?: unknown; tool_call_id?: string };
 
@@ -37,12 +51,20 @@ export type Turn = { role: "system" | "user" | "assistant" | "tool"; content: st
 export async function groqFetch(messages: Turn[], stream: boolean, signal?: AbortSignal, tools?: readonly unknown[]): Promise<Response> {
   const key = process.env.GROQ_API_KEY;
   if (!key) throw new Error("Configure GROQ_API_KEY para usar a IA na nuvem.");
-  const r = await fetch(process.env.GROQ_URL || "https://api.groq.com/openai/v1/chat/completions", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
-    signal: signal ?? AbortSignal.timeout(60_000),
-    body: JSON.stringify({ model: groqModel(), messages, stream, temperature: 0.3, max_tokens: 1500, ...(tools && { tools, tool_choice: "auto" }) }),
-  });
+  const call = () =>
+    fetch(process.env.GROQ_URL || "https://api.groq.com/openai/v1/chat/completions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
+      signal: signal ?? AbortSignal.timeout(60_000),
+      body: JSON.stringify({ model: groqModel(), messages, stream, temperature: 0.3, max_tokens: 1500, ...(tools && { tools, tool_choice: "auto" }) }),
+    });
+  let r = await call();
+  // Modelo inexistente ou sem acesso: escolhe outro da lista da chave e tenta de novo (até 3 vezes).
+  for (let i = 0; i < 3 && (r.status === 404 || r.status === 400); i++) {
+    if (!(await r.clone().text()).includes("model")) break;
+    if (!(await pickModel(key))) break;
+    r = await call();
+  }
   await saveUsage(r.headers);
   return r;
 }
@@ -64,7 +86,7 @@ export const readGroqUsage = async (): Promise<GroqUsage | null> =>
 export const groqError = async (r: Response) =>
   r.status === 401 ? "A chave da Groq foi recusada (GROQ_API_KEY)."
   : r.status === 429 ? "Limite gratuito da Groq atingido. Tente de novo em instantes."
-  : r.status === 404 || r.status === 400 ? `A Groq não aceitou o modelo ${groqModel()}. Troque GROQ_MODEL. ${(await r.text()).slice(0, 200)}`
+  : r.status === 404 || r.status === 400 ? `A Groq não aceitou o modelo ${groqModel()}. Nenhum modelo alternativo funcionou. ${(await r.text()).slice(0, 200)}`
   : `Erro da Groq (${r.status}).`;
 
 /** Pergunta única, sem streaming, ao provedor ativo (Groq na nuvem, Ollama local). */
