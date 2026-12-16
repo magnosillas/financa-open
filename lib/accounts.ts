@@ -53,6 +53,13 @@ export async function addUser(email: string, role: User["role"] = "user"): Promi
   await writeUsers([...users, { email: e, role, addedAt: new Date().toISOString() }]);
 }
 
+export async function setRole(email: string, role: User["role"]): Promise<void> {
+  await requireAdmin();
+  const e = clean(email);
+  if (e === (await me()).email) throw new Error("Você não pode mudar o próprio papel.");
+  await writeUsers((await readUsers()).map((u) => (u.email === e ? { ...u, role } : u)));
+}
+
 export async function removeUser(email: string): Promise<void> {
   await requireAdmin();
   const e = clean(email);

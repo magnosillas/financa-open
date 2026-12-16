@@ -4,7 +4,7 @@ import { readRawSnapshot } from "@/lib/store";
 import { withTenant } from "@/lib/tenant";
 import InstallHint from "@/components/InstallHint";
 import { ActionForm } from "@/components/Toaster";
-import { dropUser, inviteUser, removePluggy, savePluggy, testMail } from "./actions";
+import { dropUser, inviteUser, toggleAdmin, removePluggy, savePluggy, testMail } from "./actions";
 
 export const dynamic = "force-dynamic";
 
@@ -20,7 +20,7 @@ export default async function Conta() {
   return (
     <>
       <h1>Minha conta</h1>
-      <p className="muted">Entrou como {who.email === "default" ? "dono deste computador" : who.email}{who.admin && " (administrador)"}.</p>
+      <p className="muted">Entrou como {who.email === "default" ? "dono deste computador" : who.email}{who.admin && " (administrador)"}. {who.email !== "default" && <a href="/cdn-cgi/access/logout"><u>Sair</u></a>}</p>
 
       <section className="card" style={{ marginBottom: 16 }}>
         <h2>Credenciais da Pluggy</h2>
@@ -46,7 +46,10 @@ export default async function Conta() {
           {users.map((u) => (
             <div className="line" key={u.email} style={{ alignItems: "center" }}>
               <span>{u.email}<br /><small className="muted">{u.role === "admin" ? "administrador" : "usuário"} · {status.get(u.email)}</small></span>
+              <span style={{ display: "flex", gap: 8 }}>
+              {u.email !== who.email && <ActionForm action={toggleAdmin} done="Papel alterado"><input type="hidden" name="email" value={u.email} /><input type="hidden" name="role" value={u.role} /><button className="ghost">{u.role === "admin" ? "Tirar admin" : "Tornar admin"}</button></ActionForm>}
               <ActionForm action={dropUser} done="Removido"><input type="hidden" name="email" value={u.email} /><button className="ghost">Remover</button></ActionForm>
+              </span>
             </div>
           ))}
           <ActionForm action={inviteUser} done="Liberado" fail="E-mail inválido.">

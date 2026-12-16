@@ -1,7 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
-import { addUser, me, removeUser } from "@/lib/accounts";
+import { addUser, me, removeUser, setRole } from "@/lib/accounts";
 import { sendMail } from "@/lib/mail";
 import { clearCredentials, saveCredentials } from "@/lib/pluggy";
 
@@ -36,4 +36,9 @@ export async function testMail() {
   const who = await me();
   if (!who.admin) throw new Error("Só o administrador testa o e-mail.");
   if (!(await sendMail(who.email, "Teste das Minhas Finanças", "Se você leu isto, o envio de e-mail está funcionando."))) throw new Error("Não enviou.");
+}
+
+export async function toggleAdmin(form: FormData) {
+  await setRole(str(form, "email"), str(form, "role") === "admin" ? "user" : "admin");
+  revalidatePath("/conta");
 }
