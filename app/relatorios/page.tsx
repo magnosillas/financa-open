@@ -58,6 +58,9 @@ export default async function Relatorios({ searchParams }: { searchParams: Promi
       <h1>12 meses até {monthLabel(month)}</h1>
       <p className="muted">{split && (mine ? "Só os seus gastos. " : "Gastos de todos. ")}Cada gráfico tem a própria escala: a barra mais alta é o maior mês dele.
         Toque numa barra para ver as transações daquele mês.</p>
+      <p>
+        <Link className="btn" href={`/exportar?mes=${month}`}>Exportar {monthLabel(month)}: PDF e planilha</Link>
+      </p>
       <Block title="Por categoria" months={months} list={cats} />
       <Block title="Por cartão" months={months} list={cardSeries} />
     </>

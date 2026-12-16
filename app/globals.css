@@ -321,3 +321,12 @@ details > summary { cursor: pointer; }
 .donut-center b { font: 650 17px/1.2 var(--font-display), var(--font-ui), sans-serif; font-variant-numeric: tabular-nums; }
 
 .field { display: grid; gap: 4px; color: var(--muted); font-size: var(--fs-s); }
+
+/* exportar / PDF */
+.report table { width: 100%; border-collapse: collapse; margin-bottom: var(--s4); } .report td, .report th { padding: 4px 8px; border-bottom: 1px solid var(--line); text-align: left; } .report .num { text-align: right; white-space: nowrap; }
+.report .tx { font-size: var(--fs-s); } .btn { display: inline-block; padding: 8px 12px; border-radius: var(--r-control); border: 1px solid var(--line); }
+@media print {
+  .side, .tabbar, .topbar, .noprint, .toast { display: none !important; }
+  .shell { display: block; } html, body, :root { background: #fff !important; color: #000 !important; --text: #000; --muted: #444; --line: #ccc; --bg: #fff; --panel: #fff; }
+  .report tr { break-inside: avoid; }
+}
