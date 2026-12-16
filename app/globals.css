@@ -298,3 +298,6 @@ details > summary { cursor: pointer; }
   table.stack td:first-child { font-weight: 600; text-align: left; } table.stack td[data-label]::before { content: attr(data-label); color: var(--muted); }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+.denied { max-width: 420px; margin: 18vh auto 0; text-align: center; }
+.denied-btn { display: inline-block; margin-top: 12px; padding: 10px 18px; border-radius: 10px; background: var(--accent); color: var(--on-accent); font-weight: 600; }

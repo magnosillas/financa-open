@@ -28,9 +28,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const who = await me();
   if (!who.allowed)
     return (
-      <html lang="pt-BR"><body style={{ fontFamily: "system-ui", padding: 32 }}>
-        <h1>Sem acesso</h1>
-        <p>{who.email} não está na lista de pessoas liberadas. Peça ao administrador para liberar este e-mail.</p>
+      <html lang="pt-BR" className={`${ui.variable} ${display.variable}`}><body>
+        <main className="denied card">
+          <h1>Sem acesso</h1>
+          <p><b>{who.email}</b> não está na lista de pessoas liberadas.</p>
+          <p className="muted">Peça ao administrador para liberar este e-mail, ou entre com outra conta.</p>
+          <a className="denied-btn" href="/cdn-cgi/access/logout">Sair e trocar de conta</a>
+        </main>
       </body></html>
     );
   const loaded = await loadView();
