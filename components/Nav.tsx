@@ -26,6 +26,10 @@ const PAGES = [
   ["/conta", "Minha conta", User],
 ] as const;
 
+const TABS = ["/", "/transacoes", "/assistente", "/faturas"];
+const tabPages = TABS.map((t) => PAGES.find(([p]) => p === t)!);
+const morePages = PAGES.filter(([p]) => !TABS.includes(p));
+
 type Props = { mini: boolean; alerts: number; hidden: boolean; light: boolean; syncedAt: number | null; bankDates: string };
 
 const setCookie = (k: string, v: string) => (document.cookie = `${k}=${v}; path=/; max-age=31536000; samesite=lax`);
@@ -98,21 +102,20 @@ export default function Nav({ mini, alerts, hidden, light, syncedAt, bankDates }
       </aside>
 
       <nav className="tabbar" aria-label="Principal">
-        {PAGES.slice(0, 4).map(([p, label, Icon]) => (
+        {tabPages.map(([p, label, Icon]) => (
           <Link key={p} href={href(p)} aria-current={path === p ? "page" : undefined}>
-            <Icon size={21} aria-hidden="true" />
+            <span className="ico"><Icon size={24} aria-hidden="true" />{p === "/" && badge}</span>
             {p === "/" ? "Início" : label}
-            {p === "/" && badge}
           </Link>
         ))}
-        <button onClick={() => setMore(true)} aria-haspopup="dialog" aria-current={PAGES.slice(4).some(([p]) => p === path) ? "page" : undefined}>
-          <Menu size={21} aria-hidden="true" />
+        <button onClick={() => setMore(true)} aria-haspopup="dialog" aria-current={morePages.some(([p]) => p === path) ? "page" : undefined}>
+          <span className="ico"><Menu size={24} aria-hidden="true" /></span>
           Mais
         </button>
       </nav>
       <Drawer open={more} onClose={() => setMore(false)} title="Mais">
-        <div className="side" style={{ position: "static", height: "auto", padding: 0 }}>
-          <nav className="nav" aria-label="Outras telas">{PAGES.slice(4).map(link)}</nav>
+        <div className="side sheet" style={{ position: "static", height: "auto", padding: 0 }}>
+          <nav className="nav" aria-label="Outras telas">{morePages.map(link)}</nav>
           <div className="tools">{tools}</div>
         </div>
       </Drawer>

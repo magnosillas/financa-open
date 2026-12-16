@@ -308,10 +308,17 @@ details > summary { cursor: pointer; }
   .form-stack { display: grid; grid-template-columns: 1fr; } .form-stack > * { width: 100%; } .form-stack button { min-height: 46px; }
   .donut { grid-template-columns: 1fr; justify-items: center; } .donut .legend { width: 100%; }
   input, select, textarea { font-size: 16px; }
-  .tabbar { position: fixed; z-index: 10; inset: auto 0 0; display: grid; grid-template-columns: repeat(5, 1fr); padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); background: var(--panel); border-top: 1px solid var(--line); }
+  .tabbar { position: fixed; z-index: 10; inset: auto 0 0; display: grid; grid-template-columns: repeat(5, 1fr); padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); min-height: calc(64px + env(safe-area-inset-bottom)); background: var(--panel); border-top: 1px solid var(--line); }
   .tabbar a, .tabbar button { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 0; border-radius: var(--r-control); background: none; color: var(--muted); font-size: 11.5px; font-weight: 500; }
   .tabbar [aria-current="page"] { color: var(--text); } .tabbar [aria-current="page"] svg { color: var(--accent); }
-  .tabbar .badge { position: absolute; top: 0; left: calc(50% + 6px); }
+  .tabbar a, .tabbar button { justify-content: center; min-height: 52px; font-size: 11px; }
+  .tabbar .ico { position: relative; display: grid; place-items: center; width: 52px; height: 30px; border-radius: 99px; transition: background .15s; }
+  .tabbar [aria-current="page"] .ico { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+  .tabbar .badge { position: absolute; top: -4px; right: 2px; min-width: 18px; margin: 0; font-size: 11px; line-height: 18px; }
+  .sheet .nav { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2); }
+  .sheet .nav a { flex-direction: column; align-items: flex-start; justify-content: center; gap: 8px; min-height: 84px; padding: 14px; background: var(--panel2); border-radius: var(--r-card); }
+  .sheet .nav a .label { display: block; font-size: 14px; line-height: 1.25; }
+  .sheet .tools { display: grid; grid-template-columns: 1fr; gap: var(--s2); margin-top: var(--s3); } .sheet .tools button { min-height: 48px; justify-content: flex-start; }
   .toast { bottom: 92px; width: max-content; }
   .drawer { width: 100vw; height: auto; max-height: 88dvh; margin: auto 0 0; border-radius: var(--r-hero) var(--r-hero) 0 0; }
   .drawer[open] { animation-name: in-up; } .drawer-in { padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
