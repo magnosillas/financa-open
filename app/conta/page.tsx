@@ -24,7 +24,7 @@ export default async function Conta() {
 
       <section className="card" style={{ marginBottom: 16 }}>
         <h2>Credenciais da Pluggy</h2>
-        <p className="muted">Ficam criptografadas no banco e só o seu usuário as usa. Pegue em dashboard.pluggy.ai, na sua aplicação. {creds ? `Cadastradas: ${creds.itemIds.length} item(ns).` : "Ainda não cadastradas."}</p>
+        <p className="muted">Ficam criptografadas no banco e só o seu usuário as usa. Pegue em <a href="https://dashboard.pluggy.ai" target="_blank" rel="noreferrer"><u>dashboard.pluggy.ai</u></a>, na sua aplicação. {creds ? `Cadastradas: ${creds.itemIds.length} item(ns).` : "Ainda não cadastradas."}</p>
         <ActionForm action={savePluggy} done="Credenciais salvas" fail="A Pluggy não aceitou essas credenciais.">
           <p><input name="clientId" placeholder="Client ID" defaultValue={creds?.clientId} required autoComplete="off" /></p>
           <p><input name="clientSecret" type="password" placeholder={creds ? "Client Secret (deixe vazio para manter)" : "Client Secret"} autoComplete="off" /></p>
@@ -54,6 +54,7 @@ export default async function Conta() {
             <p><label><input type="checkbox" name="admin" /> também administrador</label></p>
             <button>Liberar acesso</button>
           </ActionForm>
+          <p className="muted"><small>E-mail de aviso: {process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS ? "configurado" : "não configurado (convites só liberam o acesso)"}.</small></p>
           <ActionForm action={testMail} done="E-mail de teste enviado para você" fail="Não enviou: confira SMTP_USER, SMTP_PASS e SMTP_HOST."><button className="ghost">Enviar e-mail de teste</button></ActionForm>
         </section>
       )}
