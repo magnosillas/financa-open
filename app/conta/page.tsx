@@ -1,12 +1,13 @@
 import { me, readUsers } from "@/lib/accounts";
-import { credentials } from "@/lib/pluggy";
+import { credentials, listItems } from "@/lib/pluggy";
+import ConnectBank from "@/components/ConnectBank";
 import { readRawSnapshot } from "@/lib/store";
 import { withTenant } from "@/lib/tenant";
 import InstallHint from "@/components/InstallHint";
 import PushToggle from "@/components/PushToggle";
 import { vapidPublicKey } from "@/lib/push";
 import { ActionForm } from "@/components/Toaster";
-import { dropUser, inviteUser, toggleAdmin, removePluggy, savePluggy, testMail } from "./actions";
+import { addItemById, dropItem, dropUser, inviteUser, toggleAdmin, removePluggy, savePluggy, testMail } from "./actions";
 
 export const dynamic = "force-dynamic";
 
@@ -14,6 +15,7 @@ export default async function Conta() {
   const vapid = await vapidPublicKey().catch(() => null);
   const who = await me();
   const creds = await credentials();
+  const banks = await listItems().catch(() => []);
   const users = who.admin ? await readUsers() : [];
   // Só o estado da sincronização (quando e quanto), nunca o conteúdo dos dados de ninguém.
   const status = new Map(await Promise.all(users.map(async (u) => {
@@ -27,15 +29,39 @@ export default async function Conta() {
 
       <section className="card" style={{ marginBottom: 16 }}>
         <h2>Credenciais da Pluggy</h2>
-        <p className="muted">Ficam criptografadas no banco e só o seu usuário as usa. Pegue em <a href="https://dashboard.pluggy.ai" target="_blank" rel="noreferrer"><u>dashboard.pluggy.ai</u></a>, na sua aplicação. {creds ? `Cadastradas: ${creds.itemIds.length} item(ns).` : "Ainda não cadastradas."}</p>
+        <p className="muted">Ficam criptografadas no banco e só o seu usuário as usa. Pegue em <a href="https://dashboard.pluggy.ai" target="_blank" rel="noreferrer"><u>dashboard.pluggy.ai</u></a>, na sua aplicação (passo a passo em docs/pluggy.md). {creds ? "Cadastradas." : "Ainda não cadastradas."}</p>
         <ActionForm action={savePluggy} done="Credenciais salvas" fail="A Pluggy não aceitou essas credenciais.">
           <p><label className="field">Client ID<input name="clientId" placeholder="Client ID" defaultValue={creds?.clientId} required autoComplete="off" /></label></p>
           <p><label className="field">Client Secret<input name="clientSecret" type="password" placeholder={creds ? "Deixe vazio para manter o atual" : "Client Secret"} autoComplete="off" /></label></p>
-          <p><label className="field">IDs dos itens (separados por vírgula)<input name="itemIds" placeholder="id1, id2" defaultValue={creds?.itemIds.join(", ")} required autoComplete="off" /></label></p>
           <button>Salvar e testar</button>
         </ActionForm>
         {creds && <ActionForm action={removePluggy} done="Credenciais removidas"><button className="ghost">Remover credenciais</button></ActionForm>}
       </section>
+
+      {creds && (
+        <section className="card" style={{ marginBottom: 16 }}>
+          <h2>Bancos conectados</h2>
+          <p className="muted">Conecte cada banco aqui: abre a janela da Pluggy, você autoriza no seu banco e o app guarda a conexão sozinho. Depois clique em Sincronizar.</p>
+          {banks.length === 0 && <p className="muted">Nenhum banco conectado ainda.</p>}
+          {banks.map((b) => (
+            <div className="line" key={b.id} style={{ alignItems: "center" }}>
+              <span>{b.name}<br /><small className={b.problem ? undefined : "muted"} style={b.problem ? { color: "var(--red)" } : undefined}>{b.error ? `Não achei na Pluggy (${b.error})` : b.problem ? "Precisa reconectar" : "Conectado"}{b.updatedAt && ` · atualizado em ${new Date(b.updatedAt).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}`}</small></span>
+              <span style={{ display: "flex", gap: 8 }}>
+                {!b.error && <ConnectBank updateItem={b.id} label="Reconectar" ghost />}
+                <ActionForm action={dropItem} done="Banco removido do app"><input type="hidden" name="id" value={b.id} /><button className="ghost">Remover</button></ActionForm>
+              </span>
+            </div>
+          ))}
+          <p><ConnectBank sandbox={process.env.PLUGGY_SANDBOX === "1"} /></p>
+          <details>
+            <summary className="muted">Já tenho o ID de um banco (avançado)</summary>
+            <ActionForm action={addItemById} done="Banco adicionado" fail="A Pluggy não encontrou esse ID.">
+              <p><input name="id" placeholder="ID do item" required autoComplete="off" /></p>
+              <button className="ghost">Adicionar pelo ID</button>
+            </ActionForm>
+          </details>
+        </section>
+      )}
 
       <section className="card" style={{ marginBottom: 16 }}>
         <h2>Instalar no celular</h2>

@@ -29,14 +29,14 @@ API key ──▶ /items, /accounts, /transactions, /bills, /investments, /loans
 
 - **Item** é uma conexão com um banco. **Account** é uma conta corrente ou cartão dentro do item.
 - O `CLIENT_SECRET` só existe no servidor e nunca vai para o navegador.
-- Os bancos são conectados no dashboard da Pluggy (por exemplo, pelo [MeuPluggy](https://meu.pluggy.ai)); este app lê os items pelo ID.
+- Os bancos são conectados dentro do app, pelo botão **Conectar banco** (widget Pluggy Connect, com o [MeuPluggy](https://meu.pluggy.ai) para contas reais); o app guarda o ID de cada item sozinho.
 - No MeuPluggy os dados renovam uma vez por dia; o app mostra até quando vão os dados de cada banco.
 
 ## Rodando no seu PC
 
 Precisa do **Node.js 22.23+ ou 24.22+** (exigência do `pluggy-sdk`).
 
-1. Crie a conta na Pluggy, a aplicação e conecte seus bancos (ou use o modo demo). Passo a passo em **[docs/pluggy.md](docs/pluggy.md)**: você sai com **Client ID**, **Client Secret** e o ID de cada item.
+1. Crie a conta na Pluggy, a aplicação e conecte seus bancos (ou use o modo demo). Passo a passo em **[docs/pluggy.md](docs/pluggy.md)**: você sai com **Client ID** e **Client Secret**.
 2. Instale e configure:
 
    ```bash
@@ -46,14 +46,14 @@ Precisa do **Node.js 22.23+ ou 24.22+** (exigência do `pluggy-sdk`).
    cp .env.example .env.local      # no Windows: copy .env.example .env.local
    ```
 
-3. Preencha no `.env.local`: `PLUGGY_CLIENT_ID`, `PLUGGY_CLIENT_SECRET` e `PLUGGY_ITEM_IDS` (separados por vírgula).
+3. Preencha no `.env.local`: `PLUGGY_CLIENT_ID` e `PLUGGY_CLIENT_SECRET` (ou cadastre em **Minha conta**).
 4. Rode:
 
    ```bash
    npm run dev
    ```
 
-5. Abra http://localhost:3333 e clique em **Sincronizar**. Os dados ficam em `data/` (ignorada pelo git), só no seu PC.
+5. Abra http://localhost:3333, vá em **Minha conta > Bancos conectados > Conectar banco** para ligar seus bancos e clique em **Sincronizar**. Os dados ficam em `data/` (ignorada pelo git), só no seu PC.
 
 Para usar sempre, `npm run build` e depois `npm start` (no Windows, `iniciar.cmd` faz isso). Para abrir no celular sem expor na internet, use uma rede privada como o [Tailscale](https://tailscale.com) (`tailscale serve --bg 3333`); nunca `tailscale funnel`, que deixa público.
 

@@ -3,13 +3,32 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { addUser, me, removeUser, setRole } from "@/lib/accounts";
 import { sendMail } from "@/lib/mail";
-import { clearCredentials, saveCredentials } from "@/lib/pluggy";
+import { addItem, clearCredentials, connectToken, removeItem, saveCredentials } from "@/lib/pluggy";
 import { removeSub, saveSub, sendPush } from "@/lib/push";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 
 export async function savePluggy(form: FormData) {
-  await saveCredentials(str(form, "clientId"), str(form, "clientSecret"), str(form, "itemIds"));
+  await saveCredentials(str(form, "clientId"), str(form, "clientSecret"));
+  revalidatePath("/", "layout");
+}
+
+export async function newConnectToken(updateItemId?: string): Promise<string> {
+  return connectToken(updateItemId);
+}
+
+export async function itemConnected(id: string) {
+  await addItem(id);
+  revalidatePath("/", "layout");
+}
+
+export async function dropItem(form: FormData) {
+  await removeItem(str(form, "id"));
+  revalidatePath("/", "layout");
+}
+
+export async function addItemById(form: FormData) {
+  await addItem(str(form, "id").trim());
   revalidatePath("/", "layout");
 }
 

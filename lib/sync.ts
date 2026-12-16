@@ -40,7 +40,7 @@ const running = new Map<string, Promise<Snapshot>>();
 
 async function doSync(): Promise<Snapshot> {
   const { client, itemIds: ids } = await pluggy();
-  if (ids.length === 0) throw new Error("Cadastre ao menos um item da Pluggy em Minha conta.");
+  if (ids.length === 0) throw new Error("Conecte ao menos um banco em Minha conta.");
 
   const months = Number(process.env.SYNC_MONTHS ?? 12);
   const from = new Date();
