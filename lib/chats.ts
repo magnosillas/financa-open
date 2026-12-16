@@ -1,4 +1,5 @@
 import "server-only";
+import { monthLabel } from "./analytics";
 import { kvDelete, kvGet, kvList, kvPut } from "./kv";
 
 export type Msg = { role: "user" | "assistant"; content: string };
@@ -27,7 +28,7 @@ export async function readChat(id: string): Promise<SavedChat | null> {
 
 export async function listChats(): Promise<SavedChat[]> {
   const names = await kvList("chats");
-  const chats = await Promise.all(names.filter((n) => n.endsWith(".json")).map((n) => readChat(n.slice(7, -5))));
+  const chats = await Promise.all(names.filter((n) => n.endsWith(".json")).map((n) => readChat(n.slice("chats/".length, -".json".length))));
   return chats.filter((c) => c !== null).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
 
@@ -49,3 +50,10 @@ export async function saveChat(id: string, month: string, messages: Msg[]): Prom
 export async function deleteChat(id: string): Promise<void> {
   if (isChatId(id)) await kvDelete(key(id));
 }
+
+/** O que a lista de conversas mostra de cada uma. */
+export const chatItem = (c: SavedChat) => ({
+  id: c.id,
+  title: c.title,
+  info: `${new Date(c.updatedAt).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" })}, sobre ${monthLabel(c.month)}`,
+});

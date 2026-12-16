@@ -121,3 +121,19 @@ export async function askAI(system: string, user: string): Promise<string> {
   if (!r.ok) throw new Error(await groqError(r));
   return ((await r.json()) as { choices?: { message?: { content?: string } }[] }).choices?.[0]?.message?.content ?? "";
 }
+
+/** Tudo que o painel de uso mostra, num só lugar: limites lidos da Groq (cabeçalhos dos pedidos) e a nossa contagem por hora e por dia. */
+export async function groqPanel() {
+  const [log, usage] = await Promise.all([readGroqLog(), readGroqUsage()]);
+  const now = brTime(), today = now.slice(0, 10);
+  const days = Array.from({ length: 14 }, (_, i) => {
+    const d = new Date(Date.parse(`${today}T12:00:00Z`) - (13 - i) * 864e5).toISOString().slice(0, 10);
+    return { label: `${d.slice(8)}/${d.slice(5, 7)}`, ...(log?.days[d] ?? { req: 0, tok: 0 }) };
+  });
+  const hours = Array.from({ length: 24 }, (_, h) => {
+    const hh = String(h).padStart(2, "0");
+    return { label: `${hh}h`, ...(log?.hours[`${today} ${hh}`] ?? { req: 0, tok: 0 }) };
+  });
+  return { model: log?.model ?? groqModel(), usage, days, hours, today: days[13] };
+}
+export type GroqPanel = Awaited<ReturnType<typeof groqPanel>>;

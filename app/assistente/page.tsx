@@ -1,12 +1,9 @@
 import { randomUUID } from "node:crypto";
-import Link from "next/link";
 import { redirect } from "next/navigation";
-import Chat from "@/components/Chat";
-import ChatList from "@/components/ChatList";
-import { monthLabel } from "@/lib/analytics";
-import { isChatId, listChats, readChat } from "@/lib/chats";
+import Assistant from "@/components/Assistant";
+import { chatItem, isChatId, listChats, readChat } from "@/lib/chats";
 import { privacy } from "@/lib/privacy";
-import { aiProvider, groqModel, ollamaModel, readGroqLog, readGroqUsage } from "@/lib/ai";
+import { aiProvider, groqPanel, ollamaModel } from "@/lib/ai";
 
 export const dynamic = "force-dynamic";
 
@@ -30,39 +27,28 @@ export default async function Assistente({ searchParams }: { searchParams: Promi
   if (!isChatId(chat)) redirect(`/assistente?${new URLSearchParams({ chat: randomUUID(), ...(mes && { mes }) })}`);
   const [saved, chats] = await Promise.all([readChat(chat), listChats()]);
   const provider = aiProvider();
-  const usage = provider === "groq" ? await readGroqUsage() : null;
-  const log = provider === "groq" ? await readGroqLog() : null;
+  const panel = provider === "groq" ? await groqPanel() : null;
+  const priv = process.env.AI_PRIVATE === "1";
+  const [label, short, detail] =
+    provider === "groq"
+      ? [
+          `Groq · ${panel!.model}`,
+          "não treina com seus dados",
+          [
+            priv
+              ? "Vão só totais, categorias e datas: sem transações, nomes nem números de conta ou cartão."
+              : "Cada pergunta envia à Groq um resumo pequeno. Para detalhes, a IA consulta suas transações, faturas e totais sob demanda, e só o que a consulta devolve sai do app.",
+            "Pelos termos da Groq, o que você envia não é usado para treinar modelos.",
+            "A IA pode errar contas: confira os valores nas outras telas.",
+          ],
+        ]
+      : provider === "ollama"
+        ? [`IA local · ${ollamaModel()}`, "roda no seu PC", ["Os dados não saem do computador. Modelos pequenos erram: confira os valores nas outras telas."]]
+        : ["Claude (Anthropic)", "resumo enviado à API", ["Um resumo dos seus dados é enviado para a API da Anthropic a cada pergunta."]];
   return (
     <>
       <h1>Assistente</h1>
-      <div className="muted" style={{ marginBottom: 16 }}>
-        {provider === "ollama"
-          ? `IA local: ${ollamaModel()} (Ollama). Modelos pequenos erram: confira os valores nas outras telas.`
-          : provider === "groq"
-            ? <>
-                <b>IA na nuvem: Groq</b> ({log?.model ?? groqModel()}). {process.env.AI_PRIVATE === "1"
-                  ? "Vão só totais, categorias e datas: sem transações, nomes nem números de conta ou cartão."
-                  : "Cada pergunta envia à Groq um resumo pequeno; para detalhes ela consulta suas transações, faturas e totais sob demanda, e só o que a consulta devolve sai do app."}{" "}
-                Pelos termos da Groq, o que você envia não é usado para treinar modelos. Confira os valores nas outras telas.
-                <div style={{ marginTop: 6 }}>
-                  {usage
-                    ? <>Uso do plano grátis: {usage.requestsLimit - usage.requestsLeft} de {usage.requestsLimit} pedidos hoje; {usage.tokensLimit - usage.tokensLeft} de {usage.tokensLimit} tokens neste minuto (visto às {new Date(usage.at).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" })}). <Link href="/assistente/uso">Ver o painel de uso</Link></>
-                    : "Uso do plano grátis: aparece depois da primeira pergunta."}
-                </div>
-              </>
-            : "IA: Claude (Anthropic). Um resumo dos seus dados é enviado para a API."}
-      </div>
-      <div className="assistant">
-        <ChatList
-          open={chat}
-          chats={chats.map((c) => ({
-            id: c.id,
-            title: c.title,
-            info: `${new Date(c.updatedAt).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}, sobre ${monthLabel(c.month)}`,
-          }))}
-        />
-        <Chat key={chat} id={chat} initial={saved?.messages ?? []} />
-      </div>
+      <Assistant id={chat} initial={saved?.messages ?? []} chats={chats.map(chatItem)} label={label} short={short} detail={detail} panel={panel} />
     </>
   );
 }

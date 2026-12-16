@@ -239,8 +239,18 @@ details > summary { cursor: pointer; }
 .later > p { margin: 0 4px 10px; }
 
 /* assistente */
+.ai-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s3); margin-bottom: var(--s4); padding: 6px 8px 6px 16px; background: var(--panel); border-radius: var(--r-control); }
+.ai-id { display: flex; align-items: center; gap: 6px; min-width: 0; } .ai-id button.icon { width: 32px; height: 32px; }
+.ai-usage { display: flex; align-items: center; gap: var(--s4); background: transparent; border: 0; padding: 4px 8px; cursor: pointer; text-align: left; border-radius: var(--r-control); }
+.ai-usage:hover { background: var(--panel2); }
+.meter { display: grid; gap: 4px; min-width: 150px; font-size: var(--fs-s); } .meter > div:first-child { display: flex; justify-content: space-between; gap: 10px; }
+.bar > div.hot { background: var(--red); }
+.ai-info { margin-bottom: var(--s4); } .ai-info p { margin: 0 0 6px; } .ai-info p:last-child { margin: 0; }
+.usage { display: grid; gap: var(--s3); } .usage h3 { margin: var(--s3) 0 0; } .usage p { margin: 0; }
+.bars { display: flex; align-items: flex-end; gap: 3px; height: 110px; } .bars > div { flex: 1; height: 100%; display: flex; align-items: flex-end; } .bars > div > div { width: 100%; background: var(--accent); border-radius: 3px 3px 0 0; }
+.axis { display: flex; justify-content: space-between; font-size: var(--fs-s); color: var(--muted); }
 .assistant { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: var(--s5); }
-.chat { display: flex; flex-direction: column; min-width: 0; height: calc(100dvh - 230px); min-height: 380px; }
+.chat { display: flex; flex-direction: column; min-width: 0; height: calc(100dvh - 260px); min-height: 380px; }
 .chat .msgs { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: var(--s3); padding-bottom: var(--s3); }
 .chat .m { max-width: min(80%, 68ch); padding: 10px 16px; border-radius: 18px; white-space: pre-wrap; }
 .chat .m.assistant { white-space: normal; }

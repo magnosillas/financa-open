@@ -14,7 +14,7 @@ const SUGESTOES = [
   "Me dá 3 ideias pra economizar com base nos meus gastos",
 ];
 
-export default function Chat({ id, initial }: { id: string; initial: Msg[] }) {
+export default function Chat({ id, initial, onDone }: { id: string; initial: Msg[]; onDone?: () => void }) {
   const router = useRouter();
   const mes = useSearchParams().get("mes");
   const [msgs, setMsgs] = useState<Msg[]>(initial);
@@ -50,7 +50,8 @@ export default function Chat({ id, initial }: { id: string; initial: Msg[] }) {
         setMsgs([...next, { role: "assistant", content: acc }]);
         box.current?.scrollTo(0, box.current.scrollHeight);
       }
-      router.refresh(); // atualiza a lista de conversas
+      router.refresh();
+      onDone?.();
     } catch (e) {
       setMsgs([...next, { role: "assistant", content: `Erro: ${(e as Error).message}` }]);
     } finally {
