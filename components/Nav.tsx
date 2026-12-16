@@ -5,7 +5,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { monthLabel } from "@/lib/analytics";
 import Drawer from "./Drawer";
 import PrivacyToggle from "./PrivacyToggle";
@@ -35,11 +35,31 @@ export default function Nav({ mini, alerts, hidden, light, syncedAt, bankDates }
   const router = useRouter();
   const mes = useSearchParams().get("mes");
   const [more, setMore] = useState(false);
+  // Tema e menu mudam na hora no navegador; o servidor só é avisado em segundo plano (útil para a próxima carga).
+  const [, bg] = useTransition();
+  const [lightNow, setLight] = useState(light);
+  const [miniNow, setMini] = useState(mini);
+  useEffect(() => setLight(light), [light]);
+  useEffect(() => setMini(mini), [mini]);
+  const toggleTheme = () => {
+    const next = !lightNow;
+    setLight(next);
+    document.documentElement.dataset.theme = next ? "light" : "dark";
+    setCookie("theme", next ? "light" : "dark");
+    bg(() => router.refresh());
+  };
+  const toggleNav = () => {
+    const next = !miniNow;
+    setMini(next);
+    document.querySelector(".shell")?.setAttribute("data-mini", String(next));
+    setCookie("nav", next ? "mini" : "full");
+    bg(() => router.refresh());
+  };
   const href = (p: string) => (mes ? `${p}?mes=${mes}` : p);
   const badge = alerts > 0 && <span className="badge" aria-label={`${alerts} avisos neste mês`}>{alerts}</span>;
 
   const link = ([p, label, Icon]: (typeof PAGES)[number]) => (
-    <Link key={p} href={href(p)} aria-current={path === p ? "page" : undefined} title={mini ? label : undefined} onClick={() => setMore(false)}>
+    <Link key={p} href={href(p)} aria-current={path === p ? "page" : undefined} title={miniNow ? label : undefined} onClick={() => setMore(false)}>
       <Icon size={19} aria-hidden="true" />
       <span className="label">{label}</span>
       {p === "/" && badge}
@@ -50,14 +70,11 @@ export default function Nav({ mini, alerts, hidden, light, syncedAt, bankDates }
       <PrivacyToggle hidden={hidden} />
       <button
         className="tool"
-        title={light ? "Tema escuro" : "Tema claro"}
-        onClick={() => {
-          setCookie("theme", light ? "dark" : "light");
-          router.refresh();
-        }}
+        title={lightNow ? "Tema escuro" : "Tema claro"}
+        onClick={toggleTheme}
       >
-        {light ? <Moon size={19} aria-hidden="true" /> : <Sun size={19} aria-hidden="true" />}
-        <span className="label">{light ? "Tema escuro" : "Tema claro"}</span>
+        {lightNow ? <Moon size={19} aria-hidden="true" /> : <Sun size={19} aria-hidden="true" />}
+        <span className="label">{lightNow ? "Tema escuro" : "Tema claro"}</span>
       </button>
       <SyncButton syncedAt={syncedAt} bankDates={bankDates} />
     </>
@@ -70,11 +87,8 @@ export default function Nav({ mini, alerts, hidden, light, syncedAt, bankDates }
           <span>Minhas finanças</span>
           <button
             className="icon"
-            aria-label={mini ? "Abrir menu" : "Recolher menu"}
-            onClick={() => {
-              setCookie("nav", mini ? "full" : "mini");
-              router.refresh();
-            }}
+            aria-label={miniNow ? "Abrir menu" : "Recolher menu"}
+            onClick={toggleNav}
           >
             <PanelLeft size={19} />
           </button>
@@ -113,25 +127,30 @@ export function MonthBar({ months, current }: { months: string[]; current: strin
   const params = useSearchParams();
   const mes = params.get("mes") ?? "";
   const selected = months.includes(mes) ? mes : current;
-  const i = months.indexOf(selected);
+  const [pending, go0] = useTransition();
+  const [shown, setShown] = useState(selected);
+  useEffect(() => setShown(selected), [selected]);
+  const i = months.indexOf(shown);
 
+  // O mês muda na tela na hora; a página nova chega em seguida.
   function go(m: string) {
     const p = new URLSearchParams(params);
     p.set("mes", m);
     p.delete("todos");
-    router.push(`${path}?${p}`);
+    setShown(m);
+    go0(() => router.push(`${path}?${p}`));
   }
 
   return (
-    <div className="monthbar">
+    <div className="monthbar" aria-busy={pending} style={pending ? { opacity: 0.7 } : undefined}>
       <button className="icon" aria-label="Mês anterior" disabled={i <= 0} onClick={() => go(months[i - 1])}><ChevronLeft size={20} /></button>
-      <select aria-label="Mês" value={selected} onChange={(e) => go(e.target.value)}>
+      <select aria-label="Mês" value={shown} onChange={(e) => go(e.target.value)}>
         {[...months].reverse().map((m) => (
-          <option key={m} value={m}>{monthLabel(m)}{m === current && m !== selected ? " (atual)" : ""}</option>
+          <option key={m} value={m}>{monthLabel(m)}{m === current && m !== shown ? " (atual)" : ""}</option>
         ))}
       </select>
       <button className="icon" aria-label="Próximo mês" disabled={i >= months.length - 1} onClick={() => go(months[i + 1])}><ChevronRight size={20} /></button>
-      {selected !== current && <button className="ghost" onClick={() => go(current)}>Mês atual</button>}
+      {shown !== current && <button className="ghost" onClick={() => go(current)}>Mês atual</button>}
     </div>
   );
 }
