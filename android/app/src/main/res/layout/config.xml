@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:padding="24dp">
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="Finanças Hoje" android:textSize="22sp" android:textStyle="bold" />
+    <TextView android:id="@+id/status" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="8dp" android:textSize="14sp"
+        android:text="Em Minha conta, no app de finanças, toque em “Abrir no app do widget”. Ou cole abaixo o endereço e o token." />
+    <EditText android:id="@+id/url" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="16dp" android:hint="https://financas.exemplo.com.br" android:inputType="textUri" android:singleLine="true" />
+    <EditText android:id="@+id/token" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:hint="Token do widget" android:inputType="textPassword" android:singleLine="true" />
+    <Button android:id="@+id/save" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="16dp" android:text="Salvar e atualizar" />
+</LinearLayout>

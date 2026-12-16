@@ -5,6 +5,7 @@ import { addUser, me, removeUser, setRole } from "@/lib/accounts";
 import { sendMail } from "@/lib/mail";
 import { addItem, clearCredentials, connectToken, removeItem, saveCredentials } from "@/lib/pluggy";
 import { removeSub, saveSub, sendPush } from "@/lib/push";
+import { newWidgetToken, revokeWidgetToken } from "@/lib/widget";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 
@@ -71,4 +72,13 @@ export async function unsubscribePush(endpoint: string) {
 }
 export async function testPush() {
   if (!(await sendPush("Minhas Finanças", "Teste: as notificações estão funcionando neste aparelho.", "/conta"))) throw new Error("Nenhum aparelho recebeu. Ative as notificações de novo.");
+}
+
+export async function createWidgetToken() {
+  await newWidgetToken();
+  revalidatePath("/conta");
+}
+export async function dropWidgetToken() {
+  await revokeWidgetToken();
+  revalidatePath("/conta");
 }

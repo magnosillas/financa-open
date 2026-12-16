@@ -7,13 +7,17 @@ import InstallHint from "@/components/InstallHint";
 import PushToggle from "@/components/PushToggle";
 import { vapidPublicKey } from "@/lib/push";
 import { ActionForm } from "@/components/Toaster";
-import { addItemById, dropItem, dropUser, inviteUser, toggleAdmin, removePluggy, savePluggy, testMail } from "./actions";
+import { myWidgetToken } from "@/lib/widget";
+import { headers } from "next/headers";
+import { addItemById, createWidgetToken, dropWidgetToken, dropItem, dropUser, inviteUser, toggleAdmin, removePluggy, savePluggy, testMail } from "./actions";
 
 export const dynamic = "force-dynamic";
 
 export default async function Conta() {
   const vapid = await vapidPublicKey().catch(() => null);
   const who = await me();
+  const host = (await headers()).get("host");
+  const widget = await myWidgetToken().catch(() => null);
   const creds = await credentials();
   const banks = await listItems().catch(() => []);
   const users = who.admin ? await readUsers() : [];
@@ -62,6 +66,24 @@ export default async function Conta() {
           </details>
         </section>
       )}
+
+      <section className="card" style={{ marginBottom: 16 }}>
+        <h2>Widget no Android</h2>
+        <p className="muted">O app do widget mostra o saldo e os gastos do dia na tela inicial. Ele não tem login do Google: usa um token só seu, que só lê um resumo (saldo, gastos de hoje e ontem, 3 últimas compras). Trocar ou apagar o token desliga o widget na hora.</p>
+        {widget ? (
+          <>
+            <p><a href={`finwidget://config?u=${encodeURIComponent(`https://${host}`)}&t=${widget}`}><u>Abrir no app do widget (toque aqui no celular)</u></a></p>
+            <details>
+              <summary className="muted">Ver o token para colar à mão</summary>
+              <p><code style={{ wordBreak: "break-all" }}>{widget}</code></p>
+            </details>
+            <ActionForm action={createWidgetToken} done="Token novo criado. O antigo parou de valer." fail="Não consegui criar. Confira SECRETS_KEY."><button className="ghost">Trocar o token</button></ActionForm>
+            <ActionForm action={dropWidgetToken} done="Widget desligado"><button className="ghost">Apagar o token</button></ActionForm>
+          </>
+        ) : (
+          <ActionForm action={createWidgetToken} done="Token criado" fail="Não consegui criar. Confira SECRETS_KEY."><button>Criar token do widget</button></ActionForm>
+        )}
+      </section>
 
       <section className="card" style={{ marginBottom: 16 }}>
         <h2>Instalar no celular</h2>
