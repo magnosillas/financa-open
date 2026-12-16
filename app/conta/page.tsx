@@ -1,5 +1,7 @@
 import { me, readUsers } from "@/lib/accounts";
 import { credentials } from "@/lib/pluggy";
+import { readRawSnapshot } from "@/lib/store";
+import { withTenant } from "@/lib/tenant";
 import InstallHint from "@/components/InstallHint";
 import { ActionForm } from "@/components/Toaster";
 import { dropUser, inviteUser, removePluggy, savePluggy, testMail } from "./actions";
@@ -10,6 +12,11 @@ export default async function Conta() {
   const who = await me();
   const creds = await credentials();
   const users = who.admin ? await readUsers() : [];
+  // Só o estado da sincronização (quando e quanto), nunca o conteúdo dos dados de ninguém.
+  const status = new Map(await Promise.all(users.map(async (u) => {
+    const snap = await withTenant(u.email, readRawSnapshot).catch(() => null);
+    return [u.email, snap ? `sincronizado em ${new Date(snap.syncedAt).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}` : "ainda não sincronizou"] as const;
+  })));
   return (
     <>
       <h1>Minha conta</h1>
@@ -38,7 +45,7 @@ export default async function Conta() {
           <p className="muted">Cada pessoa entra com a própria conta Google e vê só os próprios dados. Quem não está na lista é barrado.</p>
           {users.map((u) => (
             <div className="line" key={u.email} style={{ alignItems: "center" }}>
-              <span>{u.email}<br /><small className="muted">{u.role === "admin" ? "administrador" : "usuário"}</small></span>
+              <span>{u.email}<br /><small className="muted">{u.role === "admin" ? "administrador" : "usuário"} · {status.get(u.email)}</small></span>
               <ActionForm action={dropUser} done="Removido"><input type="hidden" name="email" value={u.email} /><button className="ghost">Remover</button></ActionForm>
             </div>
           ))}
