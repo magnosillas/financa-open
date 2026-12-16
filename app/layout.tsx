@@ -17,6 +17,7 @@ const display = Bricolage_Grotesque({ subsets: ["latin"], variable: "--font-disp
 
 export const metadata: Metadata = {
   title: "Minhas Finanças",
+  robots: { index: false, follow: false },
   appleWebApp: { capable: true, title: "Finanças", statusBarStyle: "black-translucent" },
 };
 export async function generateViewport(): Promise<Viewport> {
