@@ -1,4 +1,4 @@
-import { aiProvider, askOllama } from "@/lib/ai";
+import { aiProvider, askAI } from "@/lib/ai";
 import { addMonths, brl, byCategory, monthly, parseMonth, today } from "@/lib/analytics";
 import { forecast } from "@/lib/forecast";
 import { privacy } from "@/lib/privacy";
@@ -32,7 +32,8 @@ export async function POST(req: Request) {
     `Gastos: ${brl(cur.expense)}. No mês anterior inteiro: ${brl(prev.expense)}.`,
     `Entradas: ${brl(cur.income)}. No mês anterior inteiro: ${brl(prev.income)}.`,
     ...byCategory(view, month).slice(0, 5).map((c) => `Categoria ${c.name}: ${brl(c.total)}; no mês anterior: ${brl(prevCats.get(c.id) ?? 0)}.`),
-    ...(await loadAlerts(loaded, month)).open.map((a) => `Aviso: ${a.text}`),
+    // Avisos citam estabelecimentos e bancos: não vão para a nuvem.
+    ...(aiProvider() === "groq" ? [] : (await loadAlerts(loaded, month)).open.map((a) => `Aviso: ${a.text}`)),
   ];
   if (current) {
     const p = forecast(view);
@@ -40,12 +41,12 @@ export async function POST(req: Request) {
   }
 
   try {
-    const text = checkedBullets(await askOllama(SYSTEM, facts.join("\n")), facts.join("\n")).join("\n");
+    const text = checkedBullets(await askAI(SYSTEM, facts.join("\n")), facts.join("\n")).join("\n");
     if (!text) return Response.json({ error: "A IA não devolveu um resumo confiável. Tente de novo." }, { status: 502 });
     await writeSummaries({ ...(await readSummaries()), [`${month}:${scope}`]: { text, createdAt: new Date().toISOString() } });
     return Response.json({ ok: true });
   } catch (e) {
     const offline = e instanceof TypeError; // fetch não conectou
-    return Response.json({ error: offline ? "O Ollama não respondeu. Abra o Ollama e tente de novo." : (e as Error).message }, { status: 502 });
+    return Response.json({ error: offline && aiProvider() === "ollama" ? "O Ollama não respondeu. Abra o Ollama e tente de novo." : (e as Error).message }, { status: 502 });
   }
 }

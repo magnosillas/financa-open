@@ -26,10 +26,12 @@ import {
 /**
  * Monta um resumo em texto dos dados financeiros para o assistente ler.
  * compact: versão curta para modelos locais pequenos.
+ * safe: versão para IA na nuvem. Só totais, categorias e datas: sem lista de transações, sem nomes de
+ * estabelecimentos, pessoas ou assinaturas, sem número de conta ou final de cartão.
  */
 export function financialContext(
   { s, view, mine, cards: info }: { s: Snapshot; view: Snapshot; mine: boolean; cards: Cards },
-  { compact = false, month = parseMonth(undefined) } = {},
+  { compact = false, safe = false, month = parseMonth(undefined) } = {},
 ): string {
   const o = overview(s);
   const acc = new Map(s.accounts.map((a) => [a.id, a]));
@@ -42,25 +44,25 @@ export function financialContext(
   );
 
   lines.push("\n# Contas");
-  for (const a of s.accounts) {
+  for (const [n, a] of s.accounts.entries()) {
     const cd = a.creditData;
     lines.push(
       a.type === "CREDIT"
-        ? `- ${institution(s, a)} ${accountLabel(a)}: limite utilizado ${brl(a.balance)} (não é a fatura), limite ${cd?.creditLimit != null ? brl(cd.creditLimit) : "?"}, disponível ${cd?.availableCreditLimit != null ? brl(cd.availableCreditLimit) : "?"}`
-        : `- ${institution(s, a)} conta ${a.number}: saldo ${brl(a.balance)}`,
+        ? `- ${institution(s, a)} ${safe ? `cartão ${n + 1}` : accountLabel(a)}: limite utilizado ${brl(a.balance)} (não é a fatura), limite ${cd?.creditLimit != null ? brl(cd.creditLimit) : "?"}, disponível ${cd?.availableCreditLimit != null ? brl(cd.availableCreditLimit) : "?"}`
+        : `- ${institution(s, a)} conta ${safe ? n + 1 : a.number}: saldo ${brl(a.balance)}`,
     );
     if (a.type !== "CREDIT") continue;
     for (const n of compact ? [-1, 0, 1] : [-5, -4, -3, -2, -1, 0, 1, 2, 3]) {
       const b = cardBill(s, a, addMonths(month, n));
-      if (b.official || b.txs.length) lines.push(`  - fatura que vence em ${b.month} (${b.due ?? "?"}): a pagar ${brl(b.total)}, gasto nela ${brl(b.spend)}, ${billStatus(b.status)}${b.prepaid > 0.01 ? `, já descontado ${brl(b.prepaid)} pago adiantado` : ""}${byOwner(b.txs, info).length > 1 ? `; compras por pessoa: ${byOwner(b.txs, info).map((x) => `${x.owner} ${brl(x.total)}`).join(", ")}` : ""}`);
+      if (b.official || b.txs.length) lines.push(`  - fatura que vence em ${b.month} (${b.due ?? "?"}): a pagar ${brl(b.total)}, gasto nela ${brl(b.spend)}, ${billStatus(b.status)}${b.prepaid > 0.01 ? `, já descontado ${brl(b.prepaid)} pago adiantado` : ""}${!safe && byOwner(b.txs, info).length > 1 ? `; compras por pessoa: ${byOwner(b.txs, info).map((x) => `${x.owner} ${brl(x.total)}`).join(", ")}` : ""}`);
     }
   }
 
   lines.push("\n# Investimentos");
-  for (const b of savingsBoxes(s)) lines.push(`- Cofrinho ${b.name} (${b.bank}): ${brl(b.amount)}`);
+  for (const b of savingsBoxes(s)) lines.push(`- Cofrinho ${safe ? "" : b.name + " "}(${b.bank}): ${brl(b.amount)}`);
   for (const i of s.investments) {
     if (!i.balance) continue;
-    lines.push(`- ${i.name} (${i.type}${i.subtype ? "/" + i.subtype : ""}): saldo ${brl(i.balance ?? 0)}${i.amountProfit != null ? `, rendimento ${brl(i.amountProfit)}` : ""}`);
+    lines.push(`- ${safe ? "Investimento" : i.name} (${i.type}${i.subtype ? "/" + i.subtype : ""}): saldo ${brl(i.balance ?? 0)}${i.amountProfit != null ? `, rendimento ${brl(i.amountProfit)}` : ""}`);
   }
 
   lines.push("\n# Empréstimos");
@@ -78,9 +80,12 @@ export function financialContext(
   }
 
   lines.push(`\n# Gastos por cartão em ${month}`);
-  for (const c of spendingByCard(view, month)) lines.push(`- ${(c.last4 && info[c.last4]?.name) || "Cartão"} final ${c.last4 ?? "?"}: ${brl(c.total)}`);
+  let i0 = 0;
+  for (const c of spendingByCard(view, month)) lines.push(safe ? `- Cartão ${(i0++) + 1}: ${brl(c.total)}` : `- ${(c.last4 && info[c.last4]?.name) || "Cartão"} final ${c.last4 ?? "?"}: ${brl(c.total)}`);
 
-  for (const o of byOwner(spendingByCard(s, month).flatMap((c) => c.txs), info)) if (o.owner !== ME) lines.push(`- Gastos de ${o.owner} nos cartões do usuário em ${month}: ${brl(o.total)} (${mine ? "fora" : "já dentro"} dos totais de gastos)`);
+  if (!safe) for (const o of byOwner(spendingByCard(s, month).flatMap((c) => c.txs), info)) if (o.owner !== ME) lines.push(`- Gastos de ${o.owner} nos cartões do usuário em ${month}: ${brl(o.total)} (${mine ? "fora" : "já dentro"} dos totais de gastos)`);
+
+  if (safe) return lines.join("\n") + "\n\n(Por privacidade, esta versão não inclui a lista de transações nem nomes de estabelecimentos.)";
 
   lines.push("\n# Gastos recorrentes detectados");
   for (const r of subscriptions(view).slice(0, 20)) lines.push(`- ${r.name}: ${brl(r.amount)}/mês (última cobrança ${r.last}, próxima perto de ${r.next})`);

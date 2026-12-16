@@ -5,7 +5,7 @@ import ChatList from "@/components/ChatList";
 import { monthLabel } from "@/lib/analytics";
 import { isChatId, listChats, readChat } from "@/lib/chats";
 import { privacy } from "@/lib/privacy";
-import { aiProvider, ollamaModel } from "@/lib/ai";
+import { aiProvider, groqModel, ollamaModel } from "@/lib/ai";
 
 export const dynamic = "force-dynamic";
 
@@ -28,14 +28,16 @@ export default async function Assistente({ searchParams }: { searchParams: Promi
   // Toda conversa tem id na URL desde o começo: recarregar a página não perde nada.
   if (!isChatId(chat)) redirect(`/assistente?${new URLSearchParams({ chat: randomUUID(), ...(mes && { mes }) })}`);
   const [saved, chats] = await Promise.all([readChat(chat), listChats()]);
-  const local = aiProvider() === "ollama";
+  const provider = aiProvider();
   return (
     <>
       <h1>Assistente</h1>
       <div className="muted" style={{ marginBottom: 16 }}>
-        {local
+        {provider === "ollama"
           ? `IA local: ${ollamaModel()} (Ollama). Modelos pequenos erram: confira os valores nas outras telas.`
-          : "IA: Claude (Anthropic). Um resumo dos seus dados é enviado para a API."}
+          : provider === "groq"
+            ? `IA na nuvem: ${groqModel()} (Groq). Vão só totais, categorias e datas: nunca transações, nomes, números de conta ou cartão. O que você digitar na pergunta também é enviado. Confira os valores nas outras telas.`
+            : "IA: Claude (Anthropic). Um resumo dos seus dados é enviado para a API."}
       </div>
       <div className="assistant">
         <ChatList

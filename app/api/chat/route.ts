@@ -4,7 +4,7 @@ import { financialContext } from "@/lib/context";
 import { parseMonth } from "@/lib/analytics";
 import { saveChat, type Msg } from "@/lib/chats";
 import { privacy } from "@/lib/privacy";
-import { aiProvider, ollamaModel, ollamaUrl } from "@/lib/ai";
+import { aiProvider, groqError, groqFetch, ollamaModel, ollamaUrl } from "@/lib/ai";
 
 export const dynamic = "force-dynamic";
 
@@ -27,9 +27,10 @@ export async function POST(req: Request) {
 
   const { messages, mes, chatId } = (await req.json()) as { messages: Msg[]; mes?: string; chatId: string };
   const month = parseMonth(mes);
-  const context = (compact: boolean) => financialContext(loaded, { compact, month });
+  const context = (compact: boolean, safe = false) => financialContext(loaded, { compact, safe, month });
   const save = (answer: string) => saveChat(chatId, month, [...messages, { role: "assistant", content: answer }]);
   if (aiProvider() === "ollama") return saveAtEnd(await ollamaChat(context(true), messages, req.signal), save);
+  if (aiProvider() === "groq") return saveAtEnd(await groqChat(context(true, true), messages, req.signal), save);
   const client = new Anthropic(); // lê ANTHROPIC_API_KEY (ou login do `ant auth login`)
 
   const stream = client.beta.messages.stream({
@@ -159,6 +160,52 @@ async function ollamaChat(context: string, messages: Msg[], signal: AbortSignal)
         send(buf);
       } catch (e) {
         if (!signal.aborted) controller.enqueue(encoder.encode(`\n\nErro do Ollama: ${(e as Error).message}`));
+      } finally {
+        if (!signal.aborted) controller.close();
+      }
+    },
+  });
+  return new Response(body, { headers: { "Content-Type": "text/plain; charset=utf-8" } });
+}
+
+/** Groq: recebe só o contexto "safe" (totais e categorias, sem nomes nem números). Stream no formato SSE da OpenAI. */
+async function groqChat(context: string, messages: Msg[], signal: AbortSignal) {
+  let r: Response;
+  try {
+    r = await groqFetch(
+      [{ role: "system", content: `${SYSTEM_LOCAL}\nPor privacidade você não recebe a lista de transações: se a pergunta pedir uma compra específica, diga que não tem esse detalhe.\n\n${context}` }, ...messages.slice(-10)],
+      true,
+      signal,
+    );
+  } catch (e) {
+    return Response.json({ error: (e as Error).message }, { status: 503 });
+  }
+  if (!r.ok || !r.body) return Response.json({ error: await groqError(r) }, { status: 502 });
+
+  const encoder = new TextEncoder();
+  const reader = r.body.getReader();
+  const decoder = new TextDecoder();
+  const body = new ReadableStream({
+    async start(controller) {
+      const send = (line: string) => {
+        if (!line.startsWith("data:") || line.includes("[DONE]")) return;
+        const j = JSON.parse(line.slice(5)) as { choices?: { delta?: { content?: string }; finish_reason?: string }[] };
+        const c = j.choices?.[0];
+        if (c?.delta?.content) controller.enqueue(encoder.encode(c.delta.content));
+        if (c?.finish_reason === "length") controller.enqueue(encoder.encode("\n\n(Resposta cortada por tamanho.)"));
+      };
+      try {
+        let buf = "";
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          const lines = (buf + decoder.decode(value, { stream: true })).split("\n");
+          buf = lines.pop() ?? "";
+          lines.forEach(send);
+        }
+        send(buf);
+      } catch (e) {
+        if (!signal.aborted) controller.enqueue(encoder.encode(`\n\nErro da Groq: ${(e as Error).message}`));
       } finally {
         if (!signal.aborted) controller.close();
       }

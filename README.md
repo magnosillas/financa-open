@@ -58,6 +58,12 @@ npm run dev
 Abra http://localhost:3333 e clique em **Sincronizar**. Os dados ficam salvos em
 `data/snapshot.json` (só no seu PC).
 
+## IA na nuvem (Groq)
+
+Para o assistente funcionar no site (Vercel) sem depender do PC: crie uma chave em console.groq.com/keys e defina `AI_PROVIDER=groq` e `GROQ_API_KEY` (marque Sensitive). `GROQ_MODEL` troca o modelo (padrão `llama-3.3-70b-versatile`; confira no console quais modelos o plano grátis ainda oferece).
+
+O que sai do app para a Groq, e só isso: totais e saldos, gastos por categoria e por mês, faturas (valor, vencimento, situação) e o texto da pergunta que você digita. Nunca vão: lista de transações, nomes de estabelecimentos, pessoas ou assinaturas, número de conta, final de cartão, nem as credenciais da Pluggy. O nome do banco (ex.: Nubank) vai. O resumo mensal na nuvem também não leva os avisos, que citam estabelecimentos. No PC, o Ollama continua recebendo tudo, porque nada sai da máquina.
+
 ## IA local (Ollama)
 
 O assistente usa por padrão um modelo local: é grátis e os dados não saem do PC.
