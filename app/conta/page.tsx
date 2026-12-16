@@ -26,9 +26,9 @@ export default async function Conta() {
         <h2>Credenciais da Pluggy</h2>
         <p className="muted">Ficam criptografadas no banco e só o seu usuário as usa. Pegue em <a href="https://dashboard.pluggy.ai" target="_blank" rel="noreferrer"><u>dashboard.pluggy.ai</u></a>, na sua aplicação. {creds ? `Cadastradas: ${creds.itemIds.length} item(ns).` : "Ainda não cadastradas."}</p>
         <ActionForm action={savePluggy} done="Credenciais salvas" fail="A Pluggy não aceitou essas credenciais.">
-          <p><input name="clientId" placeholder="Client ID" defaultValue={creds?.clientId} required autoComplete="off" /></p>
-          <p><input name="clientSecret" type="password" placeholder={creds ? "Client Secret (deixe vazio para manter)" : "Client Secret"} autoComplete="off" /></p>
-          <p><input name="itemIds" placeholder="IDs dos itens, separados por vírgula" defaultValue={creds?.itemIds.join(", ")} required autoComplete="off" /></p>
+          <p><label className="field">Client ID<input name="clientId" placeholder="Client ID" defaultValue={creds?.clientId} required autoComplete="off" /></label></p>
+          <p><label className="field">Client Secret<input name="clientSecret" type="password" placeholder={creds ? "Deixe vazio para manter o atual" : "Client Secret"} autoComplete="off" /></label></p>
+          <p><label className="field">IDs dos itens (separados por vírgula)<input name="itemIds" placeholder="id1, id2" defaultValue={creds?.itemIds.join(", ")} required autoComplete="off" /></label></p>
           <button>Salvar e testar</button>
         </ActionForm>
         {creds && <ActionForm action={removePluggy} done="Credenciais removidas"><button className="ghost">Remover credenciais</button></ActionForm>}

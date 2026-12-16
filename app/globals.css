@@ -305,3 +305,5 @@ details > summary { cursor: pointer; }
 .donut-center { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; pointer-events: none; }
 .donut-center small { color: var(--muted); }
 .donut-center b { font: 650 17px/1.2 var(--font-display), var(--font-ui), sans-serif; font-variant-numeric: tabular-nums; }
+
+.field { display: grid; gap: 4px; color: var(--muted); font-size: var(--fs-s); }
