@@ -79,16 +79,17 @@ export function financialContext(
     if (cats.length) lines.push(`  gastos por categoria: ${cats.map((c) => `${c.name} ${brl(c.total)}`).join("; ")}`);
   }
 
-  lines.push(`\n# Gastos por cartão em ${month}`);
+  // Com ferramentas (tx=false), gasto por cartão vem de buscar_transacoes: o resumo inicial fica menor.
+  if (tx) lines.push(`\n# Gastos por cartão em ${month}`);
   let i0 = 0;
-  for (const c of spendingByCard(view, month)) lines.push(safe ? `- Cartão ${(i0++) + 1}: ${brl(c.total)}` : `- ${(c.last4 && info[c.last4]?.name) || "Cartão"} final ${c.last4 ?? "?"}: ${brl(c.total)}`);
+  if (tx) for (const c of spendingByCard(view, month)) lines.push(safe ? `- Cartão ${(i0++) + 1}: ${brl(c.total)}` : `- ${(c.last4 && info[c.last4]?.name) || "Cartão"} final ${c.last4 ?? "?"}: ${brl(c.total)}`);
 
   if (!safe) for (const o of byOwner(spendingByCard(s, month).flatMap((c) => c.txs), info)) if (o.owner !== ME) lines.push(`- Gastos de ${o.owner} nos cartões do usuário em ${month}: ${brl(o.total)} (${mine ? "fora" : "já dentro"} dos totais de gastos)`);
 
   if (safe) return lines.join("\n") + "\n\n(Por privacidade, esta versão não inclui a lista de transações nem nomes de estabelecimentos.)";
 
   lines.push("\n# Gastos recorrentes detectados");
-  for (const r of subscriptions(view).slice(0, 20)) lines.push(`- ${r.name}: ${brl(r.amount)}/mês (última cobrança ${r.last}, próxima perto de ${r.next})`);
+  for (const r of subscriptions(view).slice(0, tx ? 20 : 8)) lines.push(`- ${r.name}: ${brl(r.amount)}/mês (última cobrança ${r.last}, próxima perto de ${r.next})`);
 
   if (!tx) return lines.join("\n") + "\n\n(A lista de transações não vem aqui: use as ferramentas buscar_transacoes, resumo_do_mes e faturas para consultar o que a pergunta precisa.)";
 

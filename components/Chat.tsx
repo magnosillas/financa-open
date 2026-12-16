@@ -47,7 +47,10 @@ export default function Chat({ id, initial, onDone }: { id: string; initial: Msg
         const { done, value } = await reader.read();
         if (done) break;
         acc += dec.decode(value, { stream: true });
-        setMsgs([...next, { role: "assistant", content: acc }]);
+        // Avisos temporários (ex.: "aguardando 12 s") terminam em \u0001 e somem quando a resposta começa.
+        const parts = acc.split("\u0001");
+        const shown = parts[parts.length - 1] || parts[parts.length - 2] || "";
+        setMsgs([...next, { role: "assistant", content: shown }]);
         box.current?.scrollTo(0, box.current.scrollHeight);
       }
       router.refresh();

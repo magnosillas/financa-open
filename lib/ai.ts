@@ -78,7 +78,7 @@ export async function groqFetch(messages: Turn[], stream: boolean, signal?: Abor
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
       signal: signal ?? AbortSignal.timeout(60_000),
-      body: JSON.stringify({ model: groqModel(), messages, stream, temperature: 0.3, max_tokens: 1500, ...(tools && { tools, tool_choice: "auto" }) }),
+      body: JSON.stringify({ model: groqModel(), messages, stream, temperature: 0.3, max_tokens: 900, ...(groqModel().includes("gpt-oss") && { reasoning_effort: "low" }), ...(tools && { tools, tool_choice: "auto" }) }),
     });
   let r = await call();
   // Modelo inexistente ou sem acesso: escolhe outro da lista da chave e tenta de novo (até 3 vezes).
@@ -110,7 +110,7 @@ export const readGroqUsage = async (): Promise<GroqUsage | null> =>
 
 export const groqError = async (r: Response) =>
   r.status === 401 ? "A chave da Groq foi recusada (GROQ_API_KEY)."
-  : r.status === 429 ? "Limite gratuito da Groq atingido. Tente de novo em instantes."
+  : r.status === 429 ? "Limite gratuito da Groq atingido (tokens por minuto ou pedidos do dia). Espere um pouco e tente de novo."
   : r.status === 404 || r.status === 400 ? `A Groq não aceitou o modelo ${groqModel()}. Nenhum modelo alternativo funcionou. ${(await r.text()).slice(0, 200)}`
   : `Erro da Groq (${r.status}).`;
 

@@ -50,7 +50,7 @@ export function runTool(name: string, args: Record<string, unknown>, { s, view }
   if (name === "buscar_transacoes") {
     const q = text(args.texto).toLowerCase(), from = text(args.inicio), to = text(args.fim) || today(), cat = text(args.categoria).toLowerCase();
     const card = text(args.cartao).slice(-4), kind = text(args.tipo);
-    const limit = Math.min(Math.max(Number(args.limite) || 20, 1), 40);
+    const limit = Math.min(Math.max(Number(args.limite) || 15, 1), 40);
     const cards = cardIds(s);
     const acc = new Map(s.accounts.map((a) => [a.id, a]));
     const hits = view.transactions

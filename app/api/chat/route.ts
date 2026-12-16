@@ -4,7 +4,7 @@ import { financialContext } from "@/lib/context";
 import { parseMonth } from "@/lib/analytics";
 import { saveChat, type Msg } from "@/lib/chats";
 import { privacy } from "@/lib/privacy";
-import { aiProvider, groqError, groqFetch, ollamaModel, ollamaUrl, type Turn } from "@/lib/ai";
+import { aiProvider, groqError, groqFetch, groqPanel, ollamaModel, ollamaUrl, type Turn } from "@/lib/ai";
 import { runTool, TOOLS } from "@/lib/aiTools";
 import type { Loaded } from "@/lib/view";
 
@@ -189,33 +189,62 @@ async function ollamaChat(context: string, messages: Msg[], signal: AbortSignal)
 
 /**
  * Groq: a IA recebe só um resumo pequeno e chama ferramentas para buscar o que a pergunta precisa (até 4 rodadas).
- * Sem streaming: a resposta final chega inteira. Com AI_PRIVATE=1 não há ferramentas: só o resumo "safe" (totais e categorias).
+ * A resposta vai por streaming só para poder avisar "aguardando X s" quando o limite por minuto estoura; o texto final chega inteiro.
+ * Linhas de aviso terminam em \u0001: a tela mostra o aviso e o apaga quando a resposta começa.
+ * Com AI_PRIVATE=1 não há ferramentas: só o resumo "safe" (totais e categorias).
  */
-async function groqChat(loaded: Loaded, month: string, messages: Msg[], signal: AbortSignal, save: (answer: string) => Promise<void>) {
+function groqChat(loaded: Loaded, month: string, messages: Msg[], signal: AbortSignal, save: (answer: string) => Promise<void>) {
   const priv = process.env.AI_PRIVATE === "1";
-  const context = financialContext(loaded, { compact: true, safe: priv, tx: false, month });
-  const turns: Turn[] = [{ role: "system", content: `${SYSTEM_GROQ}\n\n${context}` }, ...messages.slice(-10)];
-  try {
-    for (let round = 0; round < 4; round++) {
-      const r = await groqFetch(turns, false, signal, priv ? undefined : TOOLS);
-      if (!r.ok) return Response.json({ error: await groqError(r) }, { status: 500 });
-      const msg = ((await r.json()) as { choices?: { message?: { content?: string | null; tool_calls?: { id: string; function: { name: string; arguments: string } }[] } }[] }).choices?.[0]?.message;
-      const calls = msg?.tool_calls;
-      if (!calls?.length) {
-        const answer = msg?.content?.trim() || "(A IA não respondeu. Tente de novo.)";
-        // Grava antes de responder: na Vercel nada garante rodar depois que a resposta sai.
-        const saved = await save(answer).then(() => "", () => "\n\n(Não consegui salvar esta conversa no histórico.)");
-        return new Response(answer + saved, { headers: { "Content-Type": "text/plain; charset=utf-8" } });
-      }
-      turns.push({ role: "assistant", content: msg?.content ?? null, tool_calls: calls });
-      for (const c of calls) {
-        let out: string;
-        try { out = runTool(c.function.name, JSON.parse(c.function.arguments || "{}"), loaded); } catch (e) { out = `Erro na ferramenta: ${(e as Error).message}`; }
-        turns.push({ role: "tool", tool_call_id: c.id, content: out.slice(0, 6000) });
-      }
-    }
-    return new Response("(A IA fez consultas demais sem concluir. Reformule a pergunta.)", { headers: { "Content-Type": "text/plain; charset=utf-8" } });
-  } catch (e) {
-    return Response.json({ error: (e as Error).message }, { status: 500 });
-  }
+  const enc = new TextEncoder();
+  return new Response(
+    new ReadableStream({
+      async start(ctl) {
+        const say = (t: string) => ctl.enqueue(enc.encode(t));
+        try {
+          const panel = await groqPanel().catch(() => null);
+          const u = panel?.usage;
+          const usage = u
+            ? `\nUso da Groq agora (lido da própria Groq): ${u.requestsLimit - u.requestsLeft} de ${u.requestsLimit} pedidos no dia, ${u.tokensLimit - u.tokensLeft} de ${u.tokensLimit} tokens no último minuto, modelo ${panel!.model}. Os limites do plano grátis são por pedidos por dia e por tokens por minuto (não por hora); uma pergunta usa de 1 a 4 pedidos. Para uso ilimitado, só o plano pago da Groq.`
+            : "";
+          const context = financialContext(loaded, { compact: true, safe: priv, tx: false, month });
+          const turns: Turn[] = [{ role: "system", content: `${SYSTEM_GROQ}${usage}\n\n${context}` }, ...messages.slice(-6)];
+          let waits = 0, failed = false;
+          for (let round = 0; round < 4; ) {
+            const r = await groqFetch(turns, false, signal, priv ? undefined : TOOLS);
+            if (r.status === 429 && waits < 2) {
+              const wait = Math.ceil(Number(r.headers.get("retry-after")) || 15) + 1;
+              if (wait <= 40) {
+                waits++;
+                for (let t = wait; t > 0; t--) { say(`Limite por minuto da Groq: aguardando ${t} s...\u0001`); await new Promise((ok) => setTimeout(ok, 1000)); }
+                continue; // mesma rodada de novo
+              }
+            }
+            if (!r.ok) { say(`Erro: ${await groqError(r)}`); failed = true; break; }
+            round++;
+            const msg = ((await r.json()) as { choices?: { message?: { content?: string | null; tool_calls?: { id: string; function: { name: string; arguments: string } }[] } }[] }).choices?.[0]?.message;
+            const calls = msg?.tool_calls;
+            if (!calls?.length) {
+              const answer = msg?.content?.trim() || "(A IA não respondeu. Tente de novo.)";
+              // Grava antes de terminar a resposta: na Vercel nada garante rodar depois dela.
+              const saveErr = await save(answer).then(() => "", () => "\n\n(Não consegui salvar esta conversa no histórico.)");
+              say(answer + saveErr);
+              ctl.close();
+              return;
+            }
+            turns.push({ role: "assistant", content: msg?.content ?? null, tool_calls: calls });
+            for (const c of calls) {
+              let out: string;
+              try { out = runTool(c.function.name, JSON.parse(c.function.arguments || "{}"), loaded); } catch (e) { out = `Erro na ferramenta: ${(e as Error).message}`; }
+              turns.push({ role: "tool", tool_call_id: c.id, content: out.slice(0, 3500) });
+            }
+          }
+          if (!failed) say("(A IA fez consultas demais sem concluir. Reformule a pergunta.)");
+        } catch (e) {
+          try { say(`Erro: ${(e as Error).message}`); } catch { /* cliente saiu */ }
+        }
+        try { ctl.close(); } catch { /* já fechado */ }
+      },
+    }),
+    { headers: { "Content-Type": "text/plain; charset=utf-8" } },
+  );
 }
