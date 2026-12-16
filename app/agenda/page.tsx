@@ -5,7 +5,7 @@ import { ActionForm } from "@/components/Toaster";
 import { agenda, type AgendaEvent } from "@/lib/agenda";
 import { txName } from "@/lib/analytics";
 import { privacy } from "@/lib/privacy";
-import { recurring } from "@/lib/recurring";
+import { recurring, subscriptions } from "@/lib/recurring";
 import { loadView } from "@/lib/view";
 import { markRecurring } from "./actions";
 
@@ -24,6 +24,8 @@ export default async function Agenda() {
 
   const stopped = recurring(view).filter((r) => r.state === "parada");
   const marks = Object.entries(s.recurring ?? {});
+  const fixed = subscriptions(view).sort((a, b) => a.next.localeCompare(b.next));
+  const fixedTotal = fixed.reduce((x, r) => x + r.amount, 0);
 
   return (
     <>
@@ -32,6 +34,18 @@ export default async function Agenda() {
         Sempre a partir de hoje. As faturas aparecem inteiras{split && `; os recorrentes ${mine ? "são só os seus" : "são de todos"}`}. Recorrente no cartão
         também entra na fatura, então não some os dois.
       </p>
+      {fixed.length > 0 && (
+        <section className="card" style={{ marginBottom: 12 }}>
+          <h2>Contas fixas e assinaturas</h2>
+          <p className="muted">Detectadas nas suas cobranças: {fixed.length} ativas, <b>{brl(fixedTotal)}</b> por mês. O app avisa 2 dias antes de cada uma cobrar, e 3 dias antes de cada fatura vencer.</p>
+          {fixed.map((r) => (
+            <div key={r.key} className="line">
+              <span><b>{text(r.name.split("|").pop())}</b><br /><small className="muted">próxima perto de {dm(r.next)}</small></span>
+              <Money>{brl(r.amount)}</Money>
+            </div>
+          ))}
+        </section>
+      )}
       {stopped.length > 0 && (
         <section className="card" style={{ marginBottom: 12 }}>
           <h2>Possivelmente canceladas</h2>

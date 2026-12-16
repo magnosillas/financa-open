@@ -1,6 +1,7 @@
 import { addMonths, byCategory, countedTx, isExpense, monthKey, today } from "./analytics";
 import { groupInfo } from "./categories";
 import type { TxFilter } from "./links";
+import { agenda } from "./agenda";
 import { cardBill } from "./bills";
 import { budgetUsage, type Budgets } from "./budgets";
 import { addDays, subscriptions } from "./recurring";
@@ -45,6 +46,20 @@ export function alerts(
     }
     if (s.errors.length) add("atencao", `sync|${s.syncedAt.slice(0, 10)}`, `A última sincronização teve ${s.errors.length} erro(s).`);
   }
+
+  // Avisos antes de vencer: fatura (3 dias), conta fixa/assinatura (2 dias) e empréstimo (5 dias), tudo a partir da agenda.
+  if (current)
+    for (const e of agenda(s, view, 5)) {
+      const left = Math.round((Date.parse(e.date) - Date.parse(today())) / 86400000);
+      const when = left <= 0 ? "hoje" : left === 1 ? "amanhã" : `em ${left} dias`;
+      const dm = `${e.date.slice(8)}/${e.date.slice(5, 7)}`;
+      if (e.kind === "vence" && e.card && left <= 3)
+        add("atencao", `vence|${e.card.id}|${e.date}`, `A fatura do ${f.account(s, e.card)} vence ${when} (${dm}): ${f.brl(e.amount)}.`, `/faturas?mes=${e.date.slice(0, 7)}`);
+      else if (e.kind === "recorrente" && !e.late && left <= 2)
+        add("atencao", `conta|${e.key}|${e.date}`, `${f.text(e.name?.split("|").pop())} deve cobrar ${when} (${dm}): ${f.brl(e.amount)}.`, "/agenda");
+      else if (e.kind === "emprestimo")
+        add("atencao", `emprestimo|${e.name}|${e.date}`, `${f.text(e.name)} vence ${when} (${dm}): ${f.brl(e.amount)}.`, "/agenda");
+    }
 
   for (const c of s.accounts.filter((a) => a.type === "CREDIT"))
     for (const m of current ? [month, addMonths(month, 1)] : [month]) {
