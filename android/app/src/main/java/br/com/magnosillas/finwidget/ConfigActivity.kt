@@ -27,17 +27,22 @@ class ConfigActivity : Activity() {
     }
 
     private fun save(rawUrl: String, rawToken: String, status: TextView) {
-        val url = rawUrl.trim().trimEnd('/')
-        val token = rawToken.trim()
-        if (!url.startsWith("https://") || !Regex("^fw_[0-9a-f]{64}$").matches(token)) {
-            status.text = "Endereço (https://…) ou token inválido."
-            return
+        try {
+            val url = rawUrl.trim().trimEnd('/')
+            val token = rawToken.trim()
+            if (!url.startsWith("https://") || !Regex("^fw_[0-9a-f]{64}$").matches(token)) {
+                status.text = "Endereço (https://…) ou token inválido."
+                return
+            }
+            Vault.put(this, "url", url)
+            Vault.put(this, "token", token)
+            val ids = AppWidgetManager.getInstance(this).getAppWidgetIds(ComponentName(this, DayWidget::class.java))
+            val sched = RefreshJob.schedule(this)
+            DayWidget.refresh(this, ids)
+            status.text = (if (ids.isEmpty()) "Salvo. Agora adicione o widget “Finanças Hoje” na tela inicial." else "Salvo. O widget está atualizando.") +
+                (if (sched != null) "\n\nAviso: não deu pra ativar a atualização automática ($sched). Use o ↻ do widget." else "")
+        } catch (e: Throwable) {
+            status.text = "Deu erro: $e"
         }
-        Vault.put(this, "url", url)
-        Vault.put(this, "token", token)
-        val ids = AppWidgetManager.getInstance(this).getAppWidgetIds(ComponentName(this, DayWidget::class.java))
-        RefreshJob.schedule(this)
-        DayWidget.refresh(this, ids)
-        status.text = if (ids.isEmpty()) "Salvo. Agora adicione o widget “Finanças Hoje” na tela inicial." else "Salvo. O widget está atualizando."
     }
 }
