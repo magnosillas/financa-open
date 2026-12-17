@@ -35,7 +35,7 @@ export default async function Hoje() {
         {r.last.length === 0 && <p className="muted">Nada lançado hoje até agora.</p>}
         {r.last.slice(0, 3).map((t) => (
           <div className="line" key={t.id}>
-            <span>{text(t.name)}</span>
+            <span>{text(t.name)}<br /><small className="muted">{hidden ? "" : t.where}</small></span>
             <Money tone={t.amount > 0 ? "pos" : undefined}>{`${t.amount > 0 ? "+" : ""}${brl(Math.abs(t.amount))}`}</Money>
           </div>
         ))}
