@@ -166,8 +166,11 @@ export function isRefund(t: Transaction, cards: Set<string>): boolean {
 export function isIncome(t: Transaction, cards: Set<string>): boolean {
   return t.type === "CREDIT" && !cards.has(t.accountId) && !isInternal(t);
 }
-/** Data local (YYYY-MM-DD); em UTC o dia viraria às 21h no Brasil. */
-export const today = () => new Date().toLocaleDateString("sv-SE");
+/**
+ * Data de hoje (YYYY-MM-DD) no fuso do usuário. Na Vercel o servidor roda em UTC, e aí o dia virava às 21h no Brasil:
+ * uma parcela de amanhã já entrava como gasto de hoje. APP_TZ muda o fuso; o padrão é o de Brasília.
+ */
+export const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: process.env.APP_TZ || "America/Sao_Paulo" });
 export function isFuture(t: Transaction): boolean {
   return String(t.date).slice(0, 10) > today();
 }
