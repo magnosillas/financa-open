@@ -37,3 +37,7 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
 }
+
+dependencies {
+    implementation("com.google.androidbrowserhelper:androidbrowserhelper:2.5.0")
+}

@@ -1,4 +1,4 @@
-import { resumoDoDia } from "@/lib/hoje";
+import { resumoDoDia, widgetBlocks } from "@/lib/hoje";
 import { withTenant } from "@/lib/tenant";
 import { loadView } from "@/lib/view";
 import { ownerOfWidgetToken } from "@/lib/widget";
@@ -20,12 +20,5 @@ export async function GET(req: Request) {
     return loaded ? resumoDoDia(loaded) : null;
   }).catch(() => null);
   if (!out) return Response.json({ error: "Sem dados ainda. Sincronize no app." }, { status: 404, headers });
-  return Response.json(
-    {
-      date: out.date, balance: out.balance, spentToday: out.spentToday, spentYesterday: out.spentYesterday, dataAt: out.dataAt,
-      banks: out.banks.map((b) => ({ bank: b.bank, balance: b.balance, at: b.at })),
-      last: out.recent.slice(0, 10).map((t) => ({ day: t.day, name: t.name, where: t.where, amount: t.amount })),
-    },
-    { headers },
-  );
+  return Response.json({ date: out.date, dataAt: out.dataAt, blocks: widgetBlocks(out) }, { headers });
 }
