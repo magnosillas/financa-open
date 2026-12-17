@@ -23,8 +23,8 @@ export async function GET(req: Request) {
   return Response.json(
     {
       date: out.date, balance: out.balance, spentToday: out.spentToday, spentYesterday: out.spentYesterday, dataAt: out.dataAt,
-      banks: out.banks.map((b) => ({ bank: b.bank, balance: b.balance })),
-      last: out.last.slice(0, 5).map((t) => ({ name: t.name, where: t.where, amount: t.amount })),
+      banks: out.banks.map((b) => ({ bank: b.bank, balance: b.balance, at: b.at })),
+      last: out.recent.slice(0, 10).map((t) => ({ day: t.day, name: t.name, where: t.where, amount: t.amount })),
     },
     { headers },
   );

@@ -18,18 +18,23 @@ export function resumoDoDia({ s, view, cards: names }: Loaded) {
   const hoje = today();
   const of = (d: string) => view.transactions.filter((t) => day(t) === d);
   const spent = (d: string) => totals(of(d), cards).expense;
-  const last = of(hoje)
-    .filter((t) => isExpense(t) || isRefund(t, cards))
-    .sort((a, b) => String(b.date).localeCompare(String(a.date)) || b.amount - a.amount)
-    .map((t) => {
-      // De onde saiu: o banco e, se foi no cartão, qual (apelido, ou o final).
-      const acc = s.accounts.find((a) => a.id === t.accountId);
-      const n = cardNumber(t);
-      const where = [acc ? institution(s, acc) : "", acc?.type === "CREDIT" ? (n ? names[n]?.name || `cartão •${n}` : "cartão") : "conta"].filter(Boolean).join(" · ");
-      return { id: t.id, name: txName(t), where, amount: t.type === "CREDIT" ? Math.abs(t.amount) : -Math.abs(t.amount) };
-    });
+  const mapTx = (t: (typeof view.transactions)[number]) => {
+    // De onde saiu: o banco e, se foi no cartão, qual (apelido, ou o final).
+    const acc = s.accounts.find((a) => a.id === t.accountId);
+    const n = cardNumber(t);
+    const where = [acc ? institution(s, acc) : "", acc?.type === "CREDIT" ? (n ? names[n]?.name || `cartão •${n}` : "cartão") : "conta"].filter(Boolean).join(" · ");
+    return { id: t.id, day: day(t), name: txName(t), where, amount: t.type === "CREDIT" ? Math.abs(t.amount) : -Math.abs(t.amount) };
+  };
+  const byNewest = (a: (typeof view.transactions)[number], b: (typeof view.transactions)[number]) => String(b.date).localeCompare(String(a.date)) || b.amount - a.amount;
+  const counted = (t: (typeof view.transactions)[number]) => isExpense(t) || isRefund(t, cards);
+  const last = of(hoje).filter(counted).sort(byNewest).map(mapTx);
+  // As últimas de qualquer dia (até hoje), para o widget não ficar vazio quando o dia ainda não teve compras.
+  const recent = view.transactions.filter((t) => day(t) <= hoje && counted(t)).sort(byNewest).slice(0, 12).map(mapTx);
   // Saldo: o que está em conta corrente. Conta compartilhada aparece inteira, o banco não separa quem pôs o quê.
-  const banks = s.accounts.filter((a) => a.type === "BANK").map((a) => ({ id: a.id, bank: institution(s, a), balance: a.balance ?? 0 }));
+  const banks = s.accounts.filter((a) => a.type === "BANK").map((a) => {
+    const at = s.items.find((i) => i.id === a.itemId)?.lastUpdatedAt;
+    return { id: a.id, bank: institution(s, a), balance: a.balance ?? 0, at: at ? new Date(at).toISOString() : null };
+  });
   // O dado mais antigo dos bancos: é de quando o saldo e as compras são, na pior das contas.
   const stamps = s.items.map((i) => i.lastUpdatedAt && new Date(i.lastUpdatedAt).getTime()).filter((x): x is number => !!x && !isNaN(x));
   const dataAt = new Date(stamps.length ? Math.min(...stamps) : s.syncedAt).toISOString();
@@ -40,6 +45,7 @@ export function resumoDoDia({ s, view, cards: names }: Loaded) {
     spentToday: spent(hoje),
     spentYesterday: spent(addDays(hoje, -1)),
     last,
+    recent,
     dataAt,
     fresh: bankDates(s),
     syncedAt: s.syncedAt,
