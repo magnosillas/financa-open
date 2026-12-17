@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Finanças Hoje</string>
+    <string name="app_name">Finanças</string>
     <string name="widget_description">Saldo e gastos do dia</string>
+    <string name="shortcut_config">Configurar widget</string>
 </resources>

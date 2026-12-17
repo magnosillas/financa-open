@@ -1,0 +1,8 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "br.com.magnosillas.finwidget",
+    "sha256_cert_fingerprints": ["F4:F5:14:3B:0C:16:8C:B5:CC:3E:FE:24:16:50:C7:17:03:5F:43:D4:B1:EC:14:DA:F4:DA:B8:59:07:4E:D4:19"]
+  }
+}]

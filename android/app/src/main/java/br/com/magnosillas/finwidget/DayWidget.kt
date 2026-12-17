@@ -6,25 +6,32 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
+import android.os.Bundle
+import android.text.SpannableString
+import android.text.style.ForegroundColorSpan
+import android.text.style.RelativeSizeSpan
+import android.view.View
 import android.widget.RemoteViews
+import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
-import java.text.NumberFormat
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 import kotlin.concurrent.thread
 
+/**
+ * O widget só desenha o que o site manda em /api/widget ("blocks": label, hero, row) e corta o que não cabe na altura.
+ * Os textos, a ordem e as cores (tone) vêm do servidor: mudar o widget costuma ser só publicar o site.
+ */
 class DayWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         refresh(context, ids)
         RefreshJob.schedule(context)
     }
 
-    override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, options: android.os.Bundle) {
+    override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, options: Bundle) {
         refresh(context, intArrayOf(id))
     }
 
@@ -46,10 +53,16 @@ class DayWidget : AppWidgetProvider() {
 
     companion object {
         const val ACTION_REFRESH = "br.com.magnosillas.finwidget.REFRESH"
-        private val brl = NumberFormat.getCurrencyInstance(Locale("pt", "BR"))
-        private val stamp = DateTimeFormatter.ofPattern("dd/MM HH:mm").withZone(ZoneId.systemDefault())
+        private const val SLOTS = 22
+        private val NEG = 0xFFFF9B9B.toInt()
+        private val POS = 0xFF7BE0A4.toInt()
+        private val MUTED = 0xFF9A93B8.toInt()
+        private val WHITE = 0xFFFFFFFF.toInt()
 
-        /** Redesenha todos os widgets: primeiro com o último resumo guardado, depois com o novo, se a rede responder. */
+        private fun id(c: Context, name: String) = c.resources.getIdentifier(name, "id", c.packageName)
+        private fun tone(t: String?) = when (t) { "neg" -> NEG; "pos" -> POS; "muted" -> MUTED; else -> WHITE }
+
+        /** Redesenha os widgets: primeiro com o último resumo guardado, depois com o novo, se a rede responder. */
         fun refresh(context: Context, ids: IntArray, done: () -> Unit = {}) {
             val app = context.applicationContext
             val m = AppWidgetManager.getInstance(app)
@@ -70,12 +83,9 @@ class DayWidget : AppWidgetProvider() {
                     } else error = "Toque para configurar"
                     val json = Vault.get(app, "last")?.let { runCatching { JSONObject(it) }.getOrNull() }
                     val checked = Vault.get(app, "lastAt")
-                    for (id in ids) {
-                        // Quantas compras cabem: depende da altura que a pessoa deu ao widget.
-                        val h = m.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 300)
-                        val banks = json?.optJSONArray("banks")?.length() ?: 0
-                        val rows = ((h - 175 - banks * 20) / 36).coerceIn(0, buyIds.size)
-                        m.updateAppWidget(id, views(app, json, base, error, rows, checked))
+                    for (wid in ids) {
+                        val h = m.getAppWidgetOptions(wid).getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 300)
+                        m.updateAppWidget(wid, views(app, json, base, error, h, checked))
                     }
                 } finally {
                     done()
@@ -101,73 +111,70 @@ class DayWidget : AppWidgetProvider() {
             }
         }
 
-        private val bankIds = intArrayOf(R.id.bank0, R.id.bank1, R.id.bank2, R.id.bank3)
-        private val bankNames = intArrayOf(R.id.bank0n, R.id.bank1n, R.id.bank2n, R.id.bank3n)
-        private val bankVals = intArrayOf(R.id.bank0v, R.id.bank1v, R.id.bank2v, R.id.bank3v)
-        private val buyIds = intArrayOf(R.id.buy0, R.id.buy1, R.id.buy2, R.id.buy3, R.id.buy4, R.id.buy5, R.id.buy6, R.id.buy7, R.id.buy8, R.id.buy9)
-        private val buyNames = intArrayOf(R.id.buy0n, R.id.buy1n, R.id.buy2n, R.id.buy3n, R.id.buy4n, R.id.buy5n, R.id.buy6n, R.id.buy7n, R.id.buy8n, R.id.buy9n)
-        private val buyWhere = intArrayOf(R.id.buy0w, R.id.buy1w, R.id.buy2w, R.id.buy3w, R.id.buy4w, R.id.buy5w, R.id.buy6w, R.id.buy7w, R.id.buy8w, R.id.buy9w)
-        private val buyVals = intArrayOf(R.id.buy0v, R.id.buy1v, R.id.buy2v, R.id.buy3v, R.id.buy4v, R.id.buy5v, R.id.buy6v, R.id.buy7v, R.id.buy8v, R.id.buy9v)
-        private const val GONE = android.view.View.GONE
-        private const val SHOWN = android.view.View.VISIBLE
-
-        private fun dayLabel(day: String): String {
-            val today = java.time.LocalDate.now()
-            val d = runCatching { java.time.LocalDate.parse(day) }.getOrNull() ?: return day
-            return when (d) {
-                today -> "Hoje"
-                today.minusDays(1) -> "Ontem"
-                else -> "%02d/%02d".format(d.dayOfMonth, d.monthValue)
-            }
+        /** Altura que cada bloco ocupa, folgada, em dp (cresce com o tamanho de letra do celular). */
+        private fun cost(b: JSONObject): Int = when (b.optString("kind")) {
+            "label" -> 22
+            "hero" -> if (b.optString("size") == "l") 42 else 32
+            else -> if (b.optString("sub").isNotEmpty()) 44 else 26
         }
 
-        private fun views(c: Context, d: JSONObject?, base: String?, error: String?, rows: Int, checkedAt: String?): RemoteViews {
+        private fun views(c: Context, d: JSONObject?, base: String?, error: String?, heightDp: Int, checkedAt: String?): RemoteViews {
             val v = RemoteViews(c.packageName, R.layout.widget)
-            val open = if (base != null) Intent(Intent.ACTION_VIEW, Uri.parse(base.trimEnd('/') + "/hoje")) else Intent(c, ConfigActivity::class.java)
             val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            val open = Intent(c, LauncherActivity::class.java).putExtra("path", "/hoje")
             v.setOnClickPendingIntent(R.id.root, PendingIntent.getActivity(c, 0, open, flags))
             v.setOnClickPendingIntent(R.id.refresh, PendingIntent.getBroadcast(c, 1, Intent(c, DayWidget::class.java).setAction(ACTION_REFRESH), flags))
-            for (i in bankIds.indices) v.setViewVisibility(bankIds[i], GONE)
-            for (i in buyIds.indices) v.setViewVisibility(buyIds[i], GONE)
-            v.setViewVisibility(R.id.empty, GONE)
-            if (d == null) {
-                v.setTextViewText(R.id.balance, "—")
-                v.setTextViewText(R.id.today, "")
-                v.setTextViewText(R.id.yesterday, "")
-                v.setTextViewText(R.id.foot, error ?: "Sem dados")
-                return v
+            for (i in 0 until SLOTS) v.setViewVisibility(id(c, "s$i"), View.GONE)
+
+            val blocks: JSONArray = d?.optJSONArray("blocks") ?: JSONArray()
+            val fs = c.resources.configuration.fontScale.coerceAtLeast(1f)
+            var left = heightDp - (32 + 30) * fs // margens do widget e rodapé
+            val chosen = ArrayList<JSONObject>()
+            for (i in 0 until minOf(blocks.length(), SLOTS)) {
+                val b = blocks.optJSONObject(i) ?: continue
+                left -= cost(b) * fs
+                if (left < 0) break
+                chosen.add(b)
             }
-            v.setTextViewText(R.id.balance, brl.format(d.optDouble("balance")))
-            val banks = d.optJSONArray("banks")
-            for (i in bankIds.indices) {
-                val b = banks?.optJSONObject(i) ?: break
-                v.setViewVisibility(bankIds[i], SHOWN)
-                val at = runCatching { stamp.format(Instant.parse(b.optString("at"))) }.getOrNull()
-                val label = android.text.SpannableString(b.optString("bank") + (if (at != null) "  $at" else ""))
-                if (at != null) {
-                    val from = b.optString("bank").length
-                    label.setSpan(android.text.style.RelativeSizeSpan(0.8f), from, label.length, 0)
-                    label.setSpan(android.text.style.ForegroundColorSpan(0xFF9A93B8.toInt()), from, label.length, 0)
+            // Título sem nada embaixo não fica.
+            while (chosen.isNotEmpty() && chosen.last().optString("kind") == "label") chosen.removeAt(chosen.size - 1)
+
+            for ((i, b) in chosen.withIndex()) {
+                val s = "s$i"
+                v.setViewVisibility(id(c, s), View.VISIBLE)
+                for (part in listOf("label", "h1", "h2", "row")) v.setViewVisibility(id(c, s + part), View.GONE)
+                when (b.optString("kind")) {
+                    "label" -> {
+                        v.setViewVisibility(id(c, s + "label"), View.VISIBLE)
+                        v.setTextViewText(id(c, s + "lt"), b.optString("text"))
+                        v.setTextViewText(id(c, s + "la"), b.optString("aside"))
+                    }
+                    "hero" -> {
+                        val part = if (b.optString("size") == "l") "h1" else "h2"
+                        v.setViewVisibility(id(c, s + part), View.VISIBLE)
+                        v.setTextViewText(id(c, s + part), b.optString("text"))
+                        v.setTextColor(id(c, s + part), tone(b.optString("tone")))
+                    }
+                    else -> {
+                        v.setViewVisibility(id(c, s + "row"), View.VISIBLE)
+                        val title = b.optString("title")
+                        val note = b.optString("note")
+                        val text = SpannableString(if (note.isNotEmpty()) "$title  $note" else title)
+                        if (note.isNotEmpty()) {
+                            text.setSpan(RelativeSizeSpan(0.8f), title.length, text.length, 0)
+                            text.setSpan(ForegroundColorSpan(MUTED), title.length, text.length, 0)
+                        }
+                        v.setTextViewText(id(c, s + "rt"), text)
+                        val sub = b.optString("sub")
+                        v.setViewVisibility(id(c, s + "rs"), if (sub.isNotEmpty()) View.VISIBLE else View.GONE)
+                        v.setTextViewText(id(c, s + "rs"), sub)
+                        v.setTextViewText(id(c, s + "rv"), b.optString("value"))
+                        v.setTextColor(id(c, s + "rv"), tone(b.optString("tone")))
+                    }
                 }
-                v.setTextViewText(bankNames[i], label)
-                v.setTextViewText(bankVals[i], brl.format(b.optDouble("balance")))
             }
-            v.setTextViewText(R.id.today, brl.format(d.optDouble("spentToday")))
-            v.setTextViewText(R.id.yesterday, "ontem ${brl.format(d.optDouble("spentYesterday"))}")
-            val last = d.optJSONArray("last")
-            for (i in 0 until rows) {
-                val t = last?.optJSONObject(i) ?: break
-                val amount = t.optDouble("amount")
-                v.setViewVisibility(buyIds[i], SHOWN)
-                v.setTextViewText(buyNames[i], t.optString("name"))
-                v.setTextViewText(buyWhere[i], dayLabel(t.optString("day")) + " · " + t.optString("where"))
-                v.setTextViewText(buyVals[i], (if (amount > 0) "+" else "") + brl.format(amount))
-                v.setTextColor(buyVals[i], if (amount > 0) 0xFF7BE0A4.toInt() else 0xFFFF9B9B.toInt())
-            }
-            v.setViewVisibility(R.id.lastLabel, if (rows > 0 && (last?.length() ?: 0) > 0) SHOWN else GONE)
-            v.setTextColor(R.id.today, if (d.optDouble("spentToday") == 0.0) 0xFFFFFFFF.toInt() else 0xFFFF9B9B.toInt())
             val seen = checkedAt?.toLongOrNull()?.let { DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneId.systemDefault()).format(Instant.ofEpochMilli(it)) }
-            v.setTextViewText(R.id.foot, error ?: (if (seen != null) "Conferido no celular às $seen" else ""))
+            v.setTextViewText(R.id.foot, error ?: (if (d == null) "Sem dados" else if (seen != null) "Conferido no celular às $seen" else ""))
             return v
         }
     }

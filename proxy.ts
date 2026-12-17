@@ -22,7 +22,7 @@ export async function proxy(req: NextRequest) {
     return NextResponse.next({ request: { headers: h } });
   };
   // O widget do Android também não tem login do Google: a rota confere o token dele por conta própria (lib/widget.ts).
-  if (req.nextUrl.pathname.startsWith("/api/cron/") || req.nextUrl.pathname === "/api/widget") return forward();
+  if (req.nextUrl.pathname.startsWith("/api/cron/") || req.nextUrl.pathname === "/api/widget" || req.nextUrl.pathname === "/.well-known/assetlinks.json") return forward();
   if (!keys || !aud) return process.env.VERCEL ? new NextResponse("Acesso não configurado.", { status: 503 }) : forward();
   const token = req.headers.get("cf-access-jwt-assertion");
   if (!token) return new NextResponse("Acesso negado.", { status: 401 });

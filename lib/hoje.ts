@@ -1,5 +1,5 @@
 import "server-only";
-import { bankDates, cardIds, cardNumber, institution, isExpense, isRefund, today, totals, txName } from "./analytics";
+import { bankDates, brl, cardIds, cardNumber, institution, isExpense, isRefund, today, totals, txName } from "./analytics";
 import type { Loaded } from "./view";
 
 const day = (t: { date: unknown }) => String(t.date).slice(0, 10);
@@ -50,4 +50,34 @@ export function resumoDoDia({ s, view, cards: names }: Loaded) {
     fresh: bankDates(s),
     syncedAt: s.syncedAt,
   };
+}
+
+/**
+ * O que o widget do Android desenha, na ordem: o servidor decide as seções, os textos e os tons, o app só desenha
+ * e corta o que não cabe na altura. Mudar o widget é mudar esta função e publicar o site.
+ * tone: "neg" (vermelho), "pos" (verde), "muted" (apagado); sem tone, texto normal.
+ */
+export type Block =
+  | { kind: "label"; text: string; aside?: string }
+  | { kind: "hero"; text: string; size: "l" | "m"; tone?: string }
+  | { kind: "row"; title: string; note?: string; sub?: string; value: string; tone?: string };
+
+const tz = () => process.env.APP_TZ || "America/Sao_Paulo";
+const stamp = (iso: string) => new Date(iso).toLocaleString("pt-BR", { timeZone: tz(), day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).replace(",", "");
+const dayLabel = (d: string, hoje: string) => (d === hoje ? "Hoje" : d === addDays(hoje, -1) ? "Ontem" : `${d.slice(8, 10)}/${d.slice(5, 7)}`);
+
+export function widgetBlocks(r: ReturnType<typeof resumoDoDia>): Block[] {
+  const money = (n: number) => brl(Math.abs(n));
+  return [
+    { kind: "label", text: "SALDO NAS CONTAS" },
+    { kind: "hero", text: brl(r.balance), size: "l" },
+    ...r.banks.map((b): Block => ({ kind: "row", title: b.bank, note: b.at ? stamp(b.at) : undefined, value: brl(b.balance) })),
+    { kind: "label", text: "GASTOU HOJE", aside: `ontem ${brl(r.spentYesterday)}` },
+    { kind: "hero", text: brl(r.spentToday), size: "m", tone: r.spentToday > 0 ? "neg" : undefined },
+    ...(r.recent.length ? [{ kind: "label", text: "ÚLTIMAS COMPRAS" } as Block] : []),
+    ...r.recent.map((t): Block => ({
+      kind: "row", title: t.name, sub: `${dayLabel(t.day, r.date)} · ${t.where}`,
+      value: `${t.amount > 0 ? "+" : ""}${money(t.amount)}`, tone: t.amount > 0 ? "pos" : "neg",
+    })),
+  ];
 }
