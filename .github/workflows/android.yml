@@ -6,6 +6,9 @@ on:
     branches: [main, "claude/**"]
     paths: ["android/**", ".github/workflows/android.yml"]
 
+permissions:
+  contents: write
+
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -36,3 +39,10 @@ jobs:
         with:
           name: finwidget-apk
           path: android/app/build/outputs/apk/release/*.apk
+      - name: Publicar o APK numa release (para baixar pelo celular)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/release/*.apk financas-hoje.apk
+          gh release delete android-latest --yes --cleanup-tag || true
+          gh release create android-latest financas-hoje.apk --prerelease --target "$GITHUB_SHA" --title "App do widget (Android)" --notes "APK do widget Finanças Hoje, gerado pelo GitHub Actions."
