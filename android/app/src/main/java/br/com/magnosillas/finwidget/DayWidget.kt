@@ -47,6 +47,8 @@ class DayWidget : AppWidgetProvider() {
                     if (base != null && token != null) {
                         try {
                             Vault.put(app, "last", fetch(base, token))
+                        } catch (e: java.io.IOException) {
+                            error = "Sem conexão agora. Mostrando os últimos dados."
                         } catch (e: Exception) {
                             error = e.message
                         }

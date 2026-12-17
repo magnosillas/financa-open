@@ -4,9 +4,9 @@ import type { Loaded } from "./view";
 
 const day = (t: { date: unknown }) => String(t.date).slice(0, 10);
 const addDays = (d: string, n: number) => {
-  const x = new Date(`${d}T12:00:00`);
-  x.setDate(x.getDate() + n);
-  return x.toLocaleDateString("sv-SE");
+  const x = new Date(`${d}T12:00:00Z`);
+  x.setUTCDate(x.getUTCDate() + n);
+  return x.toISOString().slice(0, 10);
 };
 
 /**
