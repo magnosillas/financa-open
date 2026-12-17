@@ -36,6 +36,7 @@ class ConfigActivity : Activity() {
         Vault.put(this, "url", url)
         Vault.put(this, "token", token)
         val ids = AppWidgetManager.getInstance(this).getAppWidgetIds(ComponentName(this, DayWidget::class.java))
+        RefreshJob.schedule(this)
         DayWidget.refresh(this, ids)
         status.text = if (ids.isEmpty()) "Salvo. Agora adicione o widget “Finanças Hoje” na tela inicial." else "Salvo. O widget está atualizando."
     }

@@ -9,7 +9,7 @@ const headers = { "Cache-Control": "no-store" };
 
 /**
  * Só leitura, para o widget do Android. Não passa pelo Access (o proxy deixa passar este caminho): a porta é o token
- * no header Authorization. Devolve o mínimo: saldo total, gastos de hoje e ontem, as 3 últimas compras do dia e de quando são os dados.
+ * no header Authorization. Devolve o mínimo: saldo total, gastos de hoje e ontem, as 5 últimas compras do dia (com de onde saíram) e o saldo por banco e de quando são os dados.
  */
 export async function GET(req: Request) {
   const token = /^Bearer (\S+)$/.exec(req.headers.get("authorization") ?? "")?.[1] ?? "";
@@ -21,7 +21,11 @@ export async function GET(req: Request) {
   }).catch(() => null);
   if (!out) return Response.json({ error: "Sem dados ainda. Sincronize no app." }, { status: 404, headers });
   return Response.json(
-    { date: out.date, balance: out.balance, spentToday: out.spentToday, spentYesterday: out.spentYesterday, last: out.last.slice(0, 3).map((t) => ({ name: t.name, amount: t.amount })), dataAt: out.dataAt },
+    {
+      date: out.date, balance: out.balance, spentToday: out.spentToday, spentYesterday: out.spentYesterday, dataAt: out.dataAt,
+      banks: out.banks.map((b) => ({ bank: b.bank, balance: b.balance })),
+      last: out.last.slice(0, 5).map((t) => ({ name: t.name, where: t.where, amount: t.amount })),
+    },
     { headers },
   );
 }
