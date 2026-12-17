@@ -74,7 +74,9 @@ class DayWidget : AppWidgetProvider() {
                         // Quantas compras cabem: depende da altura que a pessoa deu ao widget.
                         val h = m.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 300)
                         val banks = json?.optJSONArray("banks")?.length() ?: 0
-                        val rows = ((h - 175 - banks * 20) / 36).coerceIn(0, buyIds.size)
+                        // Só entra a compra que cabe inteira: medidas folgadas, e crescem junto com o tamanho de letra do celular.
+                        val fs = app.resources.configuration.fontScale.coerceAtLeast(1f)
+                        val rows = ((h - (205 + banks * 24) * fs) / (44 * fs)).toInt().coerceIn(0, buyIds.size)
                         m.updateAppWidget(id, views(app, json, base, error, rows, checked))
                     }
                 } finally {
