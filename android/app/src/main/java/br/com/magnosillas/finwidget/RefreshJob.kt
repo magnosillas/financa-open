@@ -22,18 +22,24 @@ class RefreshJob : JobService() {
     companion object {
         private const val ID = 4242
 
-        fun schedule(context: Context) {
+        /** Devolve null se agendou, ou o motivo se o aparelho recusou (o widget funciona sem isso, só não atualiza sozinho). */
+        fun schedule(context: Context): String? = try {
             val js = context.getSystemService(JobScheduler::class.java)
-            if (js.getPendingJob(ID) != null) return
-            js.schedule(
-                JobInfo.Builder(ID, ComponentName(context, RefreshJob::class.java))
-                    .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
-                    .setPeriodic(30 * 60 * 1000L)
-                    .setPersisted(true)
-                    .build()
-            )
+            if (js.getPendingJob(ID) == null) {
+                val r = js.schedule(
+                    JobInfo.Builder(ID, ComponentName(context, RefreshJob::class.java))
+                        .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                        .setPeriodic(30 * 60 * 1000L)
+                        .build()
+                )
+                if (r != JobScheduler.RESULT_SUCCESS) "o celular recusou o agendamento" else null
+            } else null
+        } catch (e: Throwable) {
+            e.toString()
         }
 
-        fun cancel(context: Context) = context.getSystemService(JobScheduler::class.java).cancel(ID)
+        fun cancel(context: Context) {
+            runCatching { context.getSystemService(JobScheduler::class.java).cancel(ID) }
+        }
     }
 }

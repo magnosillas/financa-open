@@ -20,8 +20,8 @@ import kotlin.concurrent.thread
 
 class DayWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
-        RefreshJob.schedule(context)
         refresh(context, ids)
+        RefreshJob.schedule(context)
     }
 
     override fun onEnabled(context: Context) {
