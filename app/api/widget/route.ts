@@ -2,6 +2,7 @@ import { resumoDoDia, widgetBlocks } from "@/lib/hoje";
 import { withTenant } from "@/lib/tenant";
 import { loadView } from "@/lib/view";
 import { ownerOfWidgetToken } from "@/lib/widget";
+import { vaultStatus } from "@/lib/vault";
 
 export const dynamic = "force-dynamic";
 
@@ -16,9 +17,12 @@ export async function GET(req: Request) {
   const email = await ownerOfWidgetToken(token).catch(() => null);
   if (!email) return new Response("Não autorizado.", { status: 401, headers });
   const out = await withTenant(email, async () => {
+    // Com senha própria, o app manda a chave no header x-data-key; sem ela não há como abrir os dados.
+    if (["locked", "setup"].includes(await vaultStatus())) return "locked" as const;
     const loaded = await loadView();
     return loaded ? resumoDoDia(loaded) : null;
   }).catch(() => null);
+  if (out === "locked") return Response.json({ error: "Dados protegidos por senha: abra o link de configuração de novo em Minha conta." }, { status: 423, headers });
   if (!out) return Response.json({ error: "Sem dados ainda. Sincronize no app." }, { status: 404, headers });
   return Response.json({ date: out.date, dataAt: out.dataAt, blocks: widgetBlocks(out) }, { headers });
 }

@@ -1,6 +1,7 @@
 import { allTenants } from "@/lib/accounts";
 import { mailAlerts } from "@/lib/notify";
 import { syncAll } from "@/lib/sync";
+import { vaultStatus } from "@/lib/vault";
 import { withTenant } from "@/lib/tenant";
 
 export const dynamic = "force-dynamic";
@@ -14,6 +15,9 @@ export async function GET(req: Request) {
   const out: Record<string, unknown> = {};
   for (const t of await allTenants()) {
     out[t] = await withTenant(t, async () => {
+      // Dados com senha própria: o servidor não tem a chave, então só atualizam quando a pessoa abre o app (ou o app do celular pede).
+      const st = await vaultStatus().catch(() => "off");
+      if (st === "locked" || st === "setup") return { skipped: "dados protegidos por senha" };
       let result: Record<string, unknown>;
       try {
         const s = await syncAll();

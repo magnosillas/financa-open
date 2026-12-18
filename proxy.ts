@@ -19,6 +19,7 @@ export async function proxy(req: NextRequest) {
     const h = new Headers(req.headers);
     if (email) h.set(EMAIL_HEADER, email);
     else h.delete(EMAIL_HEADER);
+    h.set("x-pathname", req.nextUrl.pathname); // o layout usa para mandar quem está sem senha para /protecao
     return NextResponse.next({ request: { headers: h } });
   };
   // O widget do Android também não tem login do Google: a rota confere o token dele por conta própria (lib/widget.ts).

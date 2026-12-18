@@ -8,6 +8,7 @@ import PushToggle from "@/components/PushToggle";
 import { vapidPublicKey } from "@/lib/push";
 import { ActionForm } from "@/components/Toaster";
 import { myWidgetToken } from "@/lib/widget";
+import { dataKeyForDevice, vaultStatus } from "@/lib/vault";
 import { headers } from "next/headers";
 import { addItemById, createWidgetToken, dropWidgetToken, dropItem, dropUser, inviteUser, toggleAdmin, removePluggy, savePluggy, testMail } from "./actions";
 
@@ -19,6 +20,8 @@ export default async function Conta() {
   const host = (await headers()).get("host");
   const widget = await myWidgetToken().catch(() => null);
   const creds = await credentials();
+  const vault = await vaultStatus();
+  const key = vault === "open" ? await dataKeyForDevice() : null;
   const banks = await listItems().catch(() => []);
   const users = who.admin ? await readUsers() : [];
   // Só o estado da sincronização (quando e quanto), nunca o conteúdo dos dados de ninguém.
@@ -30,6 +33,13 @@ export default async function Conta() {
     <>
       <h1>Minha conta</h1>
       <p className="muted">Entrou como {who.email === "default" ? "dono deste computador" : who.email}{who.admin && " (administrador)"}. {who.email !== "default" && <a href="/cdn-cgi/access/logout"><u>Sair</u></a>}</p>
+
+      {vault !== "off" && (
+        <section className="card" style={{ marginBottom: 16 }}>
+          <h2>Proteção dos dados</h2>
+          <p className="muted">{vault === "open" ? "Seus dados estão trancados com uma senha só sua: nem o administrador do app os abre pelo banco de dados." : "Seus dados estão protegidos só pela chave do servidor, que o administrador do app possui. Crie uma senha própria para trancá-los com uma chave que só você tem."} <a href="/protecao"><u>{vault === "open" ? "Gerenciar" : "Proteger agora"}</u></a></p>
+        </section>
+      )}
 
       <section className="card" style={{ marginBottom: 16 }}>
         <h2>Credenciais da Pluggy</h2>
@@ -72,7 +82,7 @@ export default async function Conta() {
         <p className="muted">O app do widget mostra o saldo e os gastos do dia na tela inicial. Ele não tem login do Google: usa um token só seu, que só lê um resumo (saldo, gastos de hoje e ontem, 3 últimas compras). Trocar ou apagar o token desliga o widget na hora.</p>
         {widget ? (
           <>
-            <p><a href={`finwidget://config?u=${encodeURIComponent(`https://${host}`)}&t=${widget}`}><u>Abrir no app do widget (toque aqui no celular)</u></a></p>
+            <p><a href={`finwidget://config?u=${encodeURIComponent(`https://${host}`)}&t=${widget}${key ? `&k=${key}` : ""}`}><u>Abrir no app do widget (toque aqui no celular)</u></a></p>
             <details>
               <summary className="muted">Ver o token para colar à mão</summary>
               <p><code style={{ wordBreak: "break-all" }}>{widget}</code></p>
