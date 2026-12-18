@@ -14,3 +14,25 @@ export function budgetUsage(s: Snapshot, budgets: Budgets, month: string) {
   ].sort((a, b) => b.spent / b.limit - a.spent / a.limit);
 }
 export type Usage = ReturnType<typeof budgetUsage>[number];
+
+/**
+ * Ritmo do mês: quanto do mês já passou (0 a 1) a partir de uma data "YYYY-MM-DD" dentro dele.
+ * Dia 1 de 30 = 1/30; último dia = 1.
+ */
+export function monthElapsed(date: string): number {
+  const [y, m, d] = date.split("-").map(Number);
+  return d / new Date(y, m, 0).getDate();
+}
+
+/**
+ * Aviso por ritmo: o limite ainda não estourou, mas o gasto vai à frente do mês.
+ * Exemplo: 60% do limite com 30% do mês. Só vale depois de 20% do mês (poucos dias dão projeção ruim)
+ * e quando o gasto passa o ritmo em pelo menos 25 pontos; acima de 80% o aviso de limite já cobre.
+ * Devolve a projeção para o fim do mês (gasto ÷ parte do mês), ou null se não há o que avisar.
+ */
+export function paceWarning(spent: number, limit: number, elapsed: number): { used: number; projected: number } | null {
+  if (limit <= 0 || elapsed < 0.2 || elapsed >= 1) return null;
+  const used = spent / limit;
+  if (used > 0.8 || used < 0.4 || used - elapsed < 0.25) return null;
+  return { used, projected: spent / elapsed };
+}
