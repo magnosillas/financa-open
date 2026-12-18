@@ -224,6 +224,19 @@ export function byOwner(txs: Transaction[], cards: Cards) {
   return [...map.entries()].map(([owner, total]) => ({ owner, total }));
 }
 
+/** Marca da linha de compras sem dono definido em byOwnerOpen. */
+export const OPEN_OWNER = "dono a definir";
+
+/**
+ * Como byOwner, mas as compras que o app não conseguiu atribuir (ownerOpen) saem numa linha própria, para as linhas
+ * fecharem com o total da fatura. Sem compras assim, o resultado é o mesmo de byOwner.
+ */
+export function byOwnerOpen(txs: Transaction[], cards: Cards) {
+  const open = txs.filter((t) => t.ownerOpen && t.owner === undefined);
+  const rows = byOwner(txs.filter((t) => !open.includes(t)), cards);
+  return open.length ? [...rows, { owner: OPEN_OWNER, total: open.reduce((x, t) => x + t.amount, 0), open: true }] : rows;
+}
+
 /** Entradas e saídas, com os estornos já abatidos das saídas. */
 export function totals(txs: Transaction[], cards: Set<string>) {
   const v = { income: 0, expense: 0 };

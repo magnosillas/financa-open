@@ -4,7 +4,7 @@ import Empty from "@/components/Empty";
 import Money from "@/components/Money";
 import { ActionForm } from "@/components/Toaster";
 import TxList from "@/components/TxList";
-import { addMonths, bankColor, byOwner, groupByCard, institution, isFuture, ME, monthLabel, parseMonth } from "@/lib/analytics";
+import { addMonths, bankColor, byOwnerOpen, groupByCard, institution, isFuture, ME, monthLabel, parseMonth } from "@/lib/analytics";
 import { billStatus, cardBill, duplicateCharges, reconcile } from "@/lib/bills";
 import { privacy } from "@/lib/privacy";
 import { makeRows, type Row } from "@/lib/rows";
@@ -40,7 +40,7 @@ export default async function Faturas({ searchParams }: { searchParams: Promise<
 
       {cards.map(({ card, bill, next, rows }) => {
         const bank = institution(s, card);
-        const owners = byOwner(bill.txs, info);
+        const owners = byOwnerOpen(bill.txs, info);
         const rec = reconcile(bill);
         const dups = duplicateCharges(bill.txs);
         const nextPlot = plot(Math.max(...next.map((b) => b.spend)));
@@ -85,10 +85,12 @@ export default async function Faturas({ searchParams }: { searchParams: Promise<
                 ))}
               </div>
 
-              {owners.length > 1 && (
+              {(owners.length > 1 || owners.some((o) => "open" in o)) && (
                 <div className="card">
                   <h2>Compras por pessoa</h2>
                   {owners.map((o, i) => <div className="line" key={i}><span>{o.owner === ME ? "Você" : text(o.owner)}</span><Money>{brl(o.total)}</Money></div>)}
+                  <div className="line total"><span>Total das compras</span><Money>{brl(bill.spend)}</Money></div>
+                  {Math.abs(bill.spend - bill.summary.purchases) > 0.005 && <p className="muted"><small>Aqui já estão abatidos os estornos e somados IOF e encargos ({brl(bill.spend - bill.summary.purchases)}), por isso difere de "Compras" acima.</small></p>}
                 </div>
               )}
 
