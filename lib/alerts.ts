@@ -3,7 +3,7 @@ import { groupInfo } from "./categories";
 import type { TxFilter } from "./links";
 import { agenda } from "./agenda";
 import { cardBill } from "./bills";
-import { budgetUsage, type Budgets } from "./budgets";
+import { budgetUsage, monthElapsed, paceWarning, type Budgets } from "./budgets";
 import { addDays, subscriptions } from "./recurring";
 import { ruleKey } from "./rules";
 import type { Account, Cards, Snapshot } from "./types";
@@ -73,9 +73,13 @@ export function alerts(
 
   budgetUsage(view, budgets, month).forEach((u, i) => {
     const used = u.spent / u.limit;
-    if (used <= 0.8) return;
     const name = u.kind === "card" ? f.card(u.key, cards, i) : groupInfo(s, u.key).name;
-    add(used > 1 ? "critico" : "atencao", `orcamento|${u.kind}|${u.key}|${used > 1 ? 100 : 80}`, `Orçamento de ${name} em ${(used * 100).toFixed(0)}%: ${f.brl(u.spent)} de ${f.brl(u.limit)}.`, f.link({ mes: month, [u.kind === "card" ? "cartao" : "cat"]: u.key, volta }));
+    const link = f.link({ mes: month, [u.kind === "card" ? "cartao" : "cat"]: u.key, volta });
+    const pace = current ? paceWarning(u.spent, u.limit, monthElapsed(today())) : null;
+    if (pace)
+      add("atencao", `ritmo|${u.kind}|${u.key}`, `Orçamento de ${name} no ritmo de estourar: já foram ${(pace.used * 100).toFixed(0)}% (${f.brl(u.spent)} de ${f.brl(u.limit)}) com ${(monthElapsed(today()) * 100).toFixed(0)}% do mês. Nesse ritmo fecha em ${f.brl(pace.projected)}.`, link);
+    if (used <= 0.8) return;
+    add(used > 1 ? "critico" : "atencao", `orcamento|${u.kind}|${u.key}|${used > 1 ? 100 : 80}`, `Orçamento de ${name} em ${(used * 100).toFixed(0)}%: ${f.brl(u.spent)} de ${f.brl(u.limit)}.`, link);
   });
 
   const past = before(month).map((m) => new Map(byCategory(view, m).map((c) => [c.id, c.total])));
