@@ -12,7 +12,7 @@ const monthEnd = (month: string) => `${month}-${String(daysIn(month)).padStart(2
 
 /**
  * Entradas que se repetem todo mês (salário, aluguel recebido): mesma descrição, uma por mês, valor parecido.
- * "esperada": ainda não caiu neste mês e a data prevista é até o fim dele (ou atrasou no máximo 5 dias).
+ * "esperada": ainda não caiu neste mês e a data prevista é de hoje em diante e até o fim dele. Data que já passou sem a entrada chegar não é somada.
  * Precisa de pelo menos 2 meses seguidos; valores muito diferentes quebram a sequência.
  */
 export function recurringIncome(s: Snapshot, now = today()) {
@@ -40,7 +40,7 @@ export function recurringIncome(s: Snapshot, now = today()) {
     const next = plusMonths(day(last.date), 1);
     if (next < addDays(now, -45)) continue; // parou faz tempo
     const received = monthKey(last.date) === month;
-    const expected = !received && next <= monthEnd(month) && next >= addDays(now, -5);
+    const expected = !received && next <= monthEnd(month) && next >= now;
     out.push({ key, name: last.merchant?.name || last.description, amount: Math.abs(last.amount), last: day(last.date), next, expected });
   }
   return out.sort((a, b) => b.amount - a.amount);
