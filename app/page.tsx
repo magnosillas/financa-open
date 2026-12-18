@@ -15,7 +15,9 @@ import {
 } from "@/lib/analytics";
 import { billStatus, cardBill } from "@/lib/bills";
 import { budgetUsage } from "@/lib/budgets";
+import { groupInfo } from "@/lib/categories";
 import { forecast } from "@/lib/forecast";
+import { cashOutlook, categoryOutlook } from "@/lib/outlook";
 import { NO_CARD, txHref } from "@/lib/links";
 import { privacy } from "@/lib/privacy";
 import { recurring } from "@/lib/recurring";
@@ -40,9 +42,11 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ m
   const cur = months.find((m) => m.month === month) ?? { income: 0, expense: 0 };
   const last = monthly(view, 1000).find((m) => m.month === addMonths(month, -1))?.expense ?? 0;
   const plan = month === today().slice(0, 7) ? forecast(view) : null;
+  const cash = plan ? cashOutlook(s, view) : null;
   const alerts = await loadAlerts(loaded, month);
   const allBudgets = await readBudgets();
   const budgets = budgetUsage(view, allBudgets, month).slice(0, 5);
+  const catOutlook = plan ? categoryOutlook(view, allBudgets).slice(0, 6) : [];
   const limits = Object.values(allBudgets.category).reduce((a, b) => a + b, 0);
   const summary = hidden ? undefined : (await readSummaries())[`${month}:${scope}`];
 
@@ -93,6 +97,36 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ m
             <small className="muted">
               A média não conta parcelas nem recorrentes, que já estão nas linhas de cima.{limits > 0 && ` Seus limites por categoria somam ${brl(limits)}.`}
             </small>
+          </section>
+        )}
+
+        {plan && cash && (
+          <section className="card">
+            <h2>Saldo no dia {cash.end.slice(8)}</h2>
+            <p className={`bigline${cash.balance < 0 ? " neg" : ""}`} role="status">
+              {cash.balance >= 0 ? "Deve sobrar" : "Deve faltar"} <Money>{brl(Math.abs(cash.balance))}</Money>
+            </p>
+            <div className="line"><span>Saldo nas contas hoje</span><Money>{brl(cash.cash)}</Money></div>
+            {cash.income.map((i) => (
+              <div className="line" key={i.key}><span>{text(i.name)} <small className="muted">previsto para {i.next.slice(8)}/{i.next.slice(5, 7)}</small></span><Money>{`+ ${brl(i.amount)}`}</Money></div>
+            ))}
+            {cash.bills.length > 0 && (
+              <Go className="line" href={`/faturas?mes=${month}`}><span>Faturas que vencem até o fim do mês</span><Money>{`− ${brl(cash.billsTotal)}`}</Money></Go>
+            )}
+            {cash.fixedTotal > 0 && <Go className="line" href="/agenda"><span>Contas fixas que ainda cobram</span><Money>{`− ${brl(cash.fixedTotal)}`}</Money></Go>}
+            <div className="line"><span>Gastos de débito até lá<br /><small className="muted">média de {brl(cash.perDay)} por dia × {cash.daysLeft} dias</small></span><Money>{`− ${brl(cash.daily)}`}</Money></div>
+            <small className="muted">Compras no cartão entram na fatura do mês seguinte. Empréstimos e entradas sem histórico de 2 meses não estão na conta.</small>
+          </section>
+        )}
+        {catOutlook.length > 0 && (
+          <section className="card">
+            <h2>Categorias com limite: como devem fechar</h2>
+            {catOutlook.map((c) => (
+              <Go className="line" key={c.id} href={txHref({ mes: month, cat: c.id, volta })}>
+                <span>{text(groupInfo(s, c.id).name)} <span className={`pill ${c.over ? "bad" : "ok"}`}>{c.over ? `passa ${brl(-c.gap)}` : `folga de ${brl(c.gap)}`}</span><br /><small className="muted">{brl(c.spent)} agora, projeção {brl(c.projected)} de {brl(c.limit)}</small></span>
+                <Money>{brl(c.projected)}</Money>
+              </Go>
+            ))}
           </section>
         )}
 
