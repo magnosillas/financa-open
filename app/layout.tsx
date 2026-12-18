@@ -3,6 +3,7 @@ import { Bricolage_Grotesque, Figtree } from "next/font/google";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import { Lock } from "lucide-react";
 import { loadAlerts, loadView } from "@/lib/view";
 import { addMonths, bankDates, monthKey, today } from "@/lib/analytics";
 import { billMonth } from "@/lib/bills";
@@ -24,7 +25,7 @@ export const metadata: Metadata = {
 };
 export async function generateViewport(): Promise<Viewport> {
   const light = (await cookies()).get("theme")?.value === "light";
-  return { width: "device-width", initialScale: 1, viewportFit: "cover", themeColor: light ? "#f1eff8" : "#14111f" };
+  return { width: "device-width", initialScale: 1, viewportFit: "cover", themeColor: light ? "#f6f6f7" : "#141415" };
 }
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
@@ -77,7 +78,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <Nav mini={mini} alerts={alerts} hidden={hidden} light={light} syncedAt={snap ? Date.parse(snap.syncedAt) : null} bankDates={snap ? bankDates(snap) : ""} />
           </Suspense>
           <main>
-            {vault === "optional" && <a className="vault-banner" href="/protecao">🔒 Proteger meus dados com uma senha só minha (nem o administrador do app consegue abrir)</a>}
+            {vault === "optional" && <a className="vault-banner" href="/protecao"><Lock size={16} aria-hidden="true" /> Proteger meus dados com uma senha só minha (nem o administrador do app consegue abrir)</a>}
             {loaded && (
               <div className="topbar">
                 <Suspense>

@@ -23,8 +23,8 @@ export const GROUPS: Group[] = [
   { id: "impostos", name: "Tarifas, juros e impostos", icon: "receipt", color: "#7f8aa3" },
   { id: "transferencias", name: "Transferências", icon: "transfer", color: "#4aa9c9" },
   { id: "renda", name: "Renda", icon: "wallet", color: "#27b36a" },
-  { id: "interno", name: "Entre minhas contas", icon: "repeat", color: "#77728c" },
-  { id: "outros", name: "Outros", icon: "circle", color: "#9690b0" },
+  { id: "interno", name: "Entre minhas contas", icon: "repeat", color: "#7a7a80" },
+  { id: "outros", name: "Outros", icon: "circle", color: "#95959c" },
 ];
 
 /** Todas as categorias da Pluggy, pelo nome que ela manda. */

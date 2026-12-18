@@ -52,7 +52,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ m
   const rest = cats.slice(7);
   const slices = [
     ...cats.slice(0, 7).map((c) => ({ ...c, href: txHref({ mes: month, cat: c.id, volta }) })),
-    ...(rest.length ? [{ id: "", name: `Mais ${rest.length} categorias`, icon: "circle" as const, color: "#77728c", total: rest.reduce((x, c) => x + c.total, 0), href: txHref({ mes: month, tipo: "gastos", volta }) }] : []),
+    ...(rest.length ? [{ id: "", name: rest.length === 1 ? "Mais 1 categoria" : `Mais ${rest.length} categorias`, icon: "circle" as const, color: "#7a7a80", total: rest.reduce((x, c) => x + c.total, 0), href: txHref({ mes: month, tipo: "gastos", volta }) }] : []),
   ];
   const share = (n: number) => `${((n / (spentTotal || 1)) * 100).toFixed(0)}%`;
   const slicePlot = plot(spentTotal);
@@ -274,10 +274,10 @@ async function Hero({ title, spent, income, worth, fixed, daily, last, current }
           {last > 0 && <em className={last / max > 0.5 ? "left" : ""} style={{ left: pct(last) }}>mês anterior</em>}
         </div>
         <div className="key">
-          <span><span className="dot" style={{ background: "#fff" }} />Já gasto {brl(spent)}</span>
-          {fixed > 0 && <span><span className="dot" style={{ background: "rgb(255 255 255 / .62)" }} />Parcelas e recorrentes {brl(fixed)}</span>}
-          {daily > 0 && <span><span className="dot" style={{ background: "rgb(255 255 255 / .28)" }} />Estimativa do resto do mês {brl(daily)}</span>}
-          {last > 0 && <span><span className="dot" style={{ background: "#ffd27a" }} />Mês anterior {brl(last)}</span>}
+          <span><span className="dot spent" />Já gasto {brl(spent)}</span>
+          {fixed > 0 && <span><span className="dot fixed" />Parcelas e recorrentes {brl(fixed)}</span>}
+          {daily > 0 && <span><span className="dot daily" />Estimativa do resto do mês {brl(daily)}</span>}
+          {last > 0 && <span><span className="dot last" />Mês anterior {brl(last)}</span>}
         </div>
       </div>
     </section>
