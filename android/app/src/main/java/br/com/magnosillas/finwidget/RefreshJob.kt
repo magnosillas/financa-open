@@ -13,7 +13,7 @@ class RefreshJob : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         val ids = AppWidgetManager.getInstance(this).getAppWidgetIds(ComponentName(this, DayWidget::class.java))
         if (ids.isEmpty()) return false
-        DayWidget.refresh(this, ids) { jobFinished(params, false) }
+        DayWidget.refresh(this, ids, sync = true) { jobFinished(params, false) }
         return true
     }
 

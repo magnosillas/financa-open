@@ -42,5 +42,7 @@ object Vault {
         null
     }
 
+    fun remove(c: Context, name: String) = prefs(c).edit().remove(name).apply()
+
     fun clear(c: Context) = prefs(c).edit().clear().apply()
 }

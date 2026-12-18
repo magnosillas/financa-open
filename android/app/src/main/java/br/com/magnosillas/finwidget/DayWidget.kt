@@ -63,7 +63,7 @@ class DayWidget : AppWidgetProvider() {
         private fun tone(t: String?) = when (t) { "neg" -> NEG; "pos" -> POS; "muted" -> MUTED; else -> WHITE }
 
         /** Redesenha os widgets: primeiro com o último resumo guardado, depois com o novo, se a rede responder. */
-        fun refresh(context: Context, ids: IntArray, done: () -> Unit = {}) {
+        fun refresh(context: Context, ids: IntArray, sync: Boolean = false, done: () -> Unit = {}) {
             val app = context.applicationContext
             val m = AppWidgetManager.getInstance(app)
             thread {
@@ -73,7 +73,9 @@ class DayWidget : AppWidgetProvider() {
                     var error: String? = null
                     if (base != null && token != null) {
                         try {
-                            Vault.put(app, "last", fetch(base, token))
+                            val body = fetch(app, base, token, sync)
+                            Vault.put(app, "last", body)
+                            runCatching { Notifier.alerts(app, JSONObject(body)) }
                             Vault.put(app, "lastAt", System.currentTimeMillis().toString())
                         } catch (e: java.io.IOException) {
                             error = "Sem conexão agora. Mostrando os últimos dados."
@@ -93,17 +95,19 @@ class DayWidget : AppWidgetProvider() {
             }
         }
 
-        private fun fetch(base: String, token: String): String {
-            val c = URL(base.trimEnd('/') + "/api/widget").openConnection() as HttpURLConnection
+        private fun fetch(app: Context, base: String, token: String, sync: Boolean): String {
+            val c = URL(base.trimEnd('/') + "/api/widget" + (if (sync) "?sync=1" else "")).openConnection() as HttpURLConnection
             c.connectTimeout = 10000
-            c.readTimeout = 15000
+            c.readTimeout = if (sync) 100000 else 15000 // sincronizar com a Pluggy leva mais
             c.setRequestProperty("Authorization", "Bearer $token")
+            Vault.get(app, "key")?.let { c.setRequestProperty("X-Data-Key", it) }
             c.setRequestProperty("Accept", "application/json")
             try {
                 return when (val code = c.responseCode) {
                     200 -> c.inputStream.bufferedReader().readText()
                     401 -> throw Exception("Token recusado (401). Crie outro em Minha conta.")
                     404 -> throw Exception("Sem dados ainda. Sincronize no app.")
+                    423 -> throw Exception("Dados protegidos por senha. Abra o link de configuração de novo em Minha conta.")
                     else -> throw Exception("O app respondeu $code. Confira o acesso do Cloudflare.")
                 }
             } finally {

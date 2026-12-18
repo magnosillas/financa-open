@@ -1,14 +1,19 @@
 package br.com.magnosillas.finwidget
 
 import android.app.Activity
+import android.Manifest
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
+import android.os.Build
 import android.os.Bundle
 import android.widget.Button
 import android.widget.EditText
 import android.widget.TextView
 
 class ConfigActivity : Activity() {
+    /** Chave de dados da pessoa (só no link de Minha conta, quando ela protege os dados com senha). Fica no Keystore, nunca no servidor. */
+    private var pendingKey: String? = null
+
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         setContentView(R.layout.config)
@@ -22,6 +27,7 @@ class ConfigActivity : Activity() {
         intent?.data?.let { link ->
             link.getQueryParameter("u")?.let { url.setText(it) }
             link.getQueryParameter("t")?.let { token.setText(it) }
+            link.getQueryParameter("k")?.let { pendingKey = it }
             if (!url.text.isNullOrBlank() && !token.text.isNullOrBlank()) status.text = "Confira o endereço (${url.text}) e toque em Salvar."
         }
         findViewById<Button>(R.id.save).setOnClickListener { save(url.text.toString(), token.text.toString(), status) }
@@ -35,8 +41,18 @@ class ConfigActivity : Activity() {
                 status.text = "Endereço (https://…) ou token inválido."
                 return
             }
+            val key = pendingKey
+            if (key != null && !Regex("^[A-Za-z0-9_-]{43}$").matches(key)) {
+                status.text = "Chave de dados inválida. Abra o link de Minha conta de novo."
+                return
+            }
             Vault.put(this, "url", url)
             Vault.put(this, "token", token)
+            if (key != null) {
+                Vault.put(this, "key", key)
+                Vault.remove(this, "seen") // primeira leitura com a chave: marca os avisos de agora sem notificar
+                if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
+            }
             val ids = AppWidgetManager.getInstance(this).getAppWidgetIds(ComponentName(this, DayWidget::class.java))
             val sched = RefreshJob.schedule(this)
             DayWidget.refresh(this, ids)
