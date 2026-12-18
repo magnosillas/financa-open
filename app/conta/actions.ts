@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { DK_COOKIE } from "@/lib/dk";
+import { setAccessEmail } from "@/lib/cfAccess";
 import { eraseUser } from "@/lib/erase";
 import { headers } from "next/headers";
 import { addUser, me, removeUser, setRole } from "@/lib/accounts";
@@ -45,6 +46,8 @@ export async function removePluggy() {
 export async function inviteUser(form: FormData) {
   const email = str(form, "email");
   await addUser(email, form.get("admin") ? "admin" : "user");
+  // Libera também no Cloudflare Access (se configurado); se falhar, o convite vale e o admin é avisado.
+  await setAccessEmail(email, true).catch((e: Error) => { throw new Error(`Liberado no app, mas não no Cloudflare: ${e.message}`); });
   // APP_URL evita confiar no header Host, que o cliente controla.
   const base = (process.env.APP_URL || `https://${(await headers()).get("host")}`).replace(/\/$/, "");
   await sendMail(email, "Você foi liberado nas Minhas Finanças", `Você foi liberado para usar o app.\nEntre com este e-mail em ${base}\nDepois cadastre suas credenciais da Pluggy em Minha conta.`);
@@ -55,6 +58,7 @@ export async function dropUser(form: FormData) {
   const email = str(form, "email");
   if (email === (await me()).email) throw new Error("Você não pode remover a si mesmo.");
   await removeUser(email);
+  await setAccessEmail(email, false).catch((e: Error) => { throw new Error(`Removido do app, mas não do Cloudflare: ${e.message}`); });
   revalidatePath("/conta");
 }
 
