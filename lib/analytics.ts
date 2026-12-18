@@ -243,7 +243,7 @@ export function accountLabel(a: Account | undefined): string {
   return a.marketingName ?? a.name;
 }
 
-export const bankColor = (name: string) => banks.find((b) => b.name === name)?.color ?? "#4a4368";
+export const bankColor = (name: string) => banks.find((b) => b.name === name)?.color ?? "#4a4a50";
 
 export function institution(s: Snapshot, a: Account): string {
   // Items MeuPluggy aparecem como "MeuPluggy"; o nome do banco vem na conta.
