@@ -230,7 +230,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ m
             <h2>Resumo da IA</h2>
             {summary ? (
               <>
-                <ul style={{ margin: "0 0 12px", paddingLeft: 18 }}>{summary.text.split("\n").map((l, i) => <li key={i} style={{ marginBottom: 6 }}>{l}</li>)}</ul>
+                <ul style={{ margin: "0 0 12px", paddingLeft: 18 }}>{summary.text.split("\n").map((l, i) => <li key={i} style={{ marginBottom: 8 }}>{l}</li>)}</ul>
                 <p><small className="muted">Gerado em {new Date(summary.createdAt).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}</small></p>
               </>
             ) : (
@@ -244,8 +244,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ m
           <h2>Por cartão</h2>
           {byCard.length === 0 && <p className="muted">Sem compras no cartão em {label}.</p>}
           {byCard.map((c, i) => (
-            <Go key={i} style={{ padding: "6px 0" }} href={link({ mes: month, cartao: c.last4 ?? NO_CARD, volta })}>
-              <div className="line" style={{ padding: "0 0 5px" }}><span>{cardName(c.last4, names, i)}</span><Money>{brl(c.total)}</Money></div>
+            <Go key={i} style={{ padding: "8px 0" }} href={link({ mes: month, cartao: c.last4 ?? NO_CARD, volta })}>
+              <div className="line" style={{ padding: "0 0 4px" }}><span>{cardName(c.last4, names, i)}</span><Money>{brl(c.total)}</Money></div>
               <div className="bar"><div style={{ width: `${(c.total / byCard[0].total) * 100}%` }} /></div>
             </Go>
           ))}
