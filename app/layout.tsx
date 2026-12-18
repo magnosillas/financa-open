@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque, Figtree } from "next/font/google";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { loadAlerts, loadView } from "@/lib/view";
 import { addMonths, bankDates, monthKey, today } from "@/lib/analytics";
@@ -9,6 +10,7 @@ import { privacy } from "@/lib/privacy";
 import Nav, { MonthBar } from "@/components/Nav";
 import ScopeToggle from "@/components/ScopeToggle";
 import { me } from "@/lib/accounts";
+import { vaultStatus } from "@/lib/vault";
 import Toaster from "@/components/Toaster";
 import "./globals.css";
 
@@ -38,6 +40,17 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         </main>
       </body></html>
     );
+  // Dados com senha própria: sem a chave nada abre, então só a tela de senha aparece.
+  const vault = await vaultStatus();
+  if (vault === "setup" || vault === "locked") {
+    if ((await headers()).get("x-pathname") !== "/protecao") redirect("/protecao");
+    return (
+      <html lang="pt-BR" className={`${ui.variable} ${display.variable}`}><body>
+        <main className="denied">{children}</main>
+        <Toaster />
+      </body></html>
+    );
+  }
   const loaded = await loadView();
   const snap = loaded?.s;
   const { hidden } = await privacy();
@@ -64,6 +77,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <Nav mini={mini} alerts={alerts} hidden={hidden} light={light} syncedAt={snap ? Date.parse(snap.syncedAt) : null} bankDates={snap ? bankDates(snap) : ""} />
           </Suspense>
           <main>
+            {vault === "optional" && <a className="vault-banner" href="/protecao">🔒 Proteger meus dados com uma senha só minha (nem o administrador do app consegue abrir)</a>}
             {loaded && (
               <div className="topbar">
                 <Suspense>

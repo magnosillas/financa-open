@@ -99,6 +99,7 @@ Em **Minha conta**, "Ativar notificações neste aparelho". Precisa de https e, 
 - Nunca commite `.env.local` nem a pasta `data/`: ambos já estão no `.gitignore`.
 - Se uma chave vazar (Pluggy, Groq, SMTP, banco), gere outra no painel do serviço e atualize as variáveis.
 - Antes de abrir um PR ou issue, confira que não há dados reais em prints ou logs.
+- **Várias pessoas na mesma instalação (nuvem).** Por padrão os dados ficam criptografados no Postgres com a `SECRETS_KEY`, que o administrador do servidor possui: isso protege contra vazamento do banco, **não contra o administrador**. Quem quiser que nem o administrador abra os dados cria uma **senha própria** em "Proteção dos dados" (obrigatória para quem for convidado depois). A chave de dados é aleatória, fica embrulhada pela senha e por um código de recuperação, e volta no cookie do aparelho; o servidor só a usa durante cada pedido. Limites: o servidor (e quem publica o código dele) vê os dados em memória enquanto a pessoa usa o app, a IA vê o que for perguntado a ela, e o sync diário e os avisos do servidor não rodam para dados protegidos (atualizam ao abrir o app). Garantia total: cada pessoa roda a própria instalação.
 
 ## Estrutura
 

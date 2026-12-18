@@ -5,6 +5,8 @@ import { neon } from "@neondatabase/serverless";
 import { DATA_DIR } from "./config";
 import { assertAllowed } from "./accounts";
 import { decrypt, encrypt } from "./crypto";
+import { dataKey, Locked } from "./dk";
+import { openWith, sealWith } from "./keywrap";
 import { tenant } from "./tenant";
 
 /**
@@ -29,22 +31,68 @@ async function init() {
   // Os dados de antes dos tenants ("default") passam para o primeiro administrador (ADMIN_EMAILS), uma vez e só se ele ainda não tiver dados.
   const admin = process.env.ADMIN_EMAILS?.split(",")[0]?.trim().toLowerCase();
   if (canEncrypt()) {
-    const rows = await sql!`select tenant, key, value from kv where value not like ${PREFIX + "%"}`;
+    const rows = await sql!`select tenant, key, value from kv where value not like 'enc_:%'`;
     // "and value = antigo": se outra instância gravou um valor novo nesse meio tempo, não o sobrescreve.
-    for (const r of rows) await sql!`update kv set value = ${seal(r.value as string)} where tenant = ${r.tenant as string} and key = ${r.key as string} and value = ${r.value as string}`;
+    for (const r of rows) await sql!`update kv set value = ${sealServer(r.value as string)} where tenant = ${r.tenant as string} and key = ${r.key as string} and value = ${r.value as string}`;
   }
   if (admin) await sql!`update kv set tenant = ${admin} where tenant = 'default' and not exists (select 1 from kv where tenant = ${admin})`;
 }
 
 /**
- * No Postgres os valores ficam criptografados (AES-256-GCM, SECRETS_KEY) com o prefixo "enc1:". Valores antigos, sem prefixo,
- * continuam legíveis e são regravados criptografados na migração de init(). Sem SECRETS_KEY grava em texto puro, como antes.
+ * No Postgres os valores ficam criptografados. Dois níveis:
+ * - "enc1:" chave do servidor (SECRETS_KEY): protege contra vazamento do banco, mas quem administra o servidor tem a chave.
+ * - "enc2:" chave pessoal (lib/keywrap.ts): só a pessoa abre; vale para quem criou a senha (cofre em "vault.json").
+ * Valores sem prefixo continuam legíveis e são regravados na migração de init(). Sem SECRETS_KEY grava em texto puro.
  * Nos arquivos do PC não há criptografia: são do próprio dono, em disco dele.
  */
 const PREFIX = "enc1:";
+const PREFIX2 = "enc2:";
+/** O cofre da pessoa (chave de dados embrulhada). Fica no nível do servidor: precisa abrir antes de ela digitar a senha. */
+export const VAULT_KEY = "vault.json";
+export const hasDb = !!sql;
 const canEncrypt = () => Buffer.from(process.env.SECRETS_KEY ?? "", "base64").length === 32;
-const seal = (v: string) => (canEncrypt() ? PREFIX + encrypt(v) : v);
-const open = (v: string) => (v.startsWith(PREFIX) ? decrypt(v.slice(PREFIX.length)) : v);
+const sealServer = (v: string) => (canEncrypt() ? PREFIX + encrypt(v) : v);
+const openServer = (v: string) => (v.startsWith(PREFIX) ? decrypt(v.slice(PREFIX.length)) : v);
+
+const yes = new Set<string>();
+const no = new Map<string, number>();
+/** Esta pessoa já tem cofre? Quem tem cofre grava só com a chave pessoal. */
+async function hasVault(t: string): Promise<boolean> {
+  if (yes.has(t)) return true;
+  if (Date.now() - (no.get(t) ?? 0) < 3000) return false;
+  await table();
+  const found = (await sql!`select 1 from kv where tenant = ${t} and key = ${VAULT_KEY}`).length > 0;
+  if (found) yes.add(t);
+  else no.set(t, Date.now());
+  return found;
+}
+
+async function seal(t: string, key: string, v: string): Promise<string> {
+  if (key === VAULT_KEY || t === "_system" || !(await hasVault(t))) return sealServer(v);
+  const dk = await dataKey();
+  if (!dk) throw new Locked();
+  return PREFIX2 + sealWith(dk, v);
+}
+async function open(v: string): Promise<string> {
+  if (!v.startsWith(PREFIX2)) return openServer(v);
+  const dk = await dataKey();
+  if (!dk) throw new Locked();
+  try {
+    return openWith(dk, v.slice(PREFIX2.length)).toString("utf8");
+  } catch {
+    throw new Locked();
+  }
+}
+
+/** Passa para a chave pessoal tudo o que a pessoa já tinha (e o que sobrou do servidor). Devolve quantos valores trocou. */
+export async function kvMigrateToKey(dk: Buffer): Promise<number> {
+  if (!sql) return 0;
+  const t = await scope();
+  await table();
+  const rows = await sql`select key, value from kv where tenant = ${t} and key <> ${VAULT_KEY} and value not like 'enc2:%'`;
+  for (const r of rows) await sql`update kv set value = ${PREFIX2 + sealWith(dk, openServer(r.value as string))} where tenant = ${t} and key = ${r.key as string} and value = ${r.value as string}`;
+  return rows.length;
+}
 
 // "default" fica na raiz de DATA_DIR (os arquivos de hoje); os outros em tenants/<id>/.
 const file = (t: string, key: string) => path.join(DATA_DIR, ...(t === "default" ? [] : ["tenants", encodeURIComponent(t)]), key);
@@ -69,7 +117,8 @@ export async function kvPut(key: string, value: string): Promise<void> {
   const t = await scope();
   if (sql) {
     await table();
-    await sql`insert into kv (tenant, key, value) values (${t}, ${key}, ${seal(value)}) on conflict (tenant, key) do update set value = excluded.value, updated_at = now()`;
+    await sql`insert into kv (tenant, key, value) values (${t}, ${key}, ${await seal(t, key, value)}) on conflict (tenant, key) do update set value = excluded.value, updated_at = now()`;
+    if (key === VAULT_KEY) yes.add(t);
     return;
   }
   await fs.mkdir(path.dirname(file(t, key)), { recursive: true });

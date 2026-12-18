@@ -6,7 +6,8 @@ import { tenant, withTenant } from "./tenant";
  * Quem pode entrar e quem administra. O Access só prova o e-mail (qualquer conta Google); a lista de liberados
  * mora aqui, no banco ("_system"), e o admin a edita pelo app. ADMIN_EMAILS (variável) é o admin inicial e nunca perde acesso.
  */
-export type User = { email: string; role: "admin" | "user"; addedAt: string };
+/** vault: obrigatório criar a senha de proteção dos dados no primeiro acesso (quem foi convidado depois da criptografia pessoal). */
+export type User = { email: string; role: "admin" | "user"; addedAt: string; vault?: boolean };
 
 const clean = (e: string) => e.trim().toLowerCase();
 const adminEnv = () => (process.env.ADMIN_EMAILS ?? "").split(",").map(clean).filter(Boolean);
@@ -55,8 +56,9 @@ export async function addUser(email: string, role: User["role"] = "user"): Promi
   await requireAdmin();
   const e = clean(email);
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) throw new Error("E-mail inválido.");
-  const users = (await readUsers()).filter((u) => u.email !== e);
-  await writeUsers([...users, { email: e, role, addedAt: new Date().toISOString() }]);
+  const all = await readUsers();
+  const old = all.find((u) => u.email === e);
+  await writeUsers([...all.filter((u) => u.email !== e), { ...old, email: e, role, addedAt: old?.addedAt ?? new Date().toISOString(), vault: old ? old.vault : true }]);
 }
 
 export async function setRole(email: string, role: User["role"]): Promise<void> {
