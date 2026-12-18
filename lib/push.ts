@@ -26,9 +26,20 @@ export const vapidPublicKey = async () => (await keys()).publicKey;
 type Sub = webpush.PushSubscription;
 const read = async (): Promise<Sub[]> => JSON.parse((await kvGet("push-subs.json")) ?? "[]");
 
+/** O servidor faz POST no endereço da assinatura, então só vale o de serviços de push conhecidos: senão um usuário faria o servidor chamar qualquer https. */
+const PUSH_HOSTS = [/^fcm\.googleapis\.com$/, /^updates\.push\.services\.mozilla\.com$/, /^[a-z0-9.-]+\.notify\.windows\.com$/, /^web\.push\.apple\.com$/, /^[a-z0-9.-]+\.push\.apple\.com$/];
+export function isPushEndpoint(endpoint: unknown): endpoint is string {
+  try {
+    const u = new URL(String(endpoint));
+    return u.protocol === "https:" && !u.port && !u.username && PUSH_HOSTS.some((r) => r.test(u.hostname));
+  } catch {
+    return false;
+  }
+}
+
 /** Um aparelho por endpoint; ativar de novo no mesmo aparelho só troca a assinatura. */
 export async function saveSub(sub: Sub) {
-  if (!sub?.endpoint?.startsWith("https://")) throw new Error("Assinatura inválida");
+  if (!isPushEndpoint(sub?.endpoint)) throw new Error("Assinatura inválida");
   await kvPut("push-subs.json", JSON.stringify([...(await read()).filter((x) => x.endpoint !== sub.endpoint), sub]));
 }
 export async function removeSub(endpoint: string) {
@@ -38,7 +49,7 @@ export const hasSubs = async () => (await read()).length > 0;
 
 /** Manda para todos os aparelhos da pessoa (tenant atual). Devolve quantos receberam; remove os aparelhos que o serviço diz que não existem mais. */
 export async function sendPush(title: string, body: string, url = "/"): Promise<number> {
-  const subs = await read();
+  const subs = (await read()).filter((x) => isPushEndpoint(x.endpoint));
   if (!subs.length) return 0;
   const k = await keys();
   webpush.setVapidDetails(process.env.VAPID_SUBJECT || process.env.APP_URL || "https://example.com", k.publicKey, k.privateKey);

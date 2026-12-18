@@ -4,6 +4,7 @@ import path from "node:path";
 import { neon } from "@neondatabase/serverless";
 import { DATA_DIR } from "./config";
 import { assertAllowed } from "./accounts";
+import { decrypt, encrypt } from "./crypto";
 import { tenant } from "./tenant";
 
 /**
@@ -27,8 +28,23 @@ async function init() {
   await sql!`create table if not exists kv (tenant text not null default 'default', key text not null, value text not null, updated_at timestamptz not null default now(), primary key (tenant, key))`;
   // Os dados de antes dos tenants ("default") passam para o primeiro administrador (ADMIN_EMAILS), uma vez e só se ele ainda não tiver dados.
   const admin = process.env.ADMIN_EMAILS?.split(",")[0]?.trim().toLowerCase();
+  if (canEncrypt()) {
+    const rows = await sql!`select tenant, key, value from kv where value not like ${PREFIX + "%"}`;
+    // "and value = antigo": se outra instância gravou um valor novo nesse meio tempo, não o sobrescreve.
+    for (const r of rows) await sql!`update kv set value = ${seal(r.value as string)} where tenant = ${r.tenant as string} and key = ${r.key as string} and value = ${r.value as string}`;
+  }
   if (admin) await sql!`update kv set tenant = ${admin} where tenant = 'default' and not exists (select 1 from kv where tenant = ${admin})`;
 }
+
+/**
+ * No Postgres os valores ficam criptografados (AES-256-GCM, SECRETS_KEY) com o prefixo "enc1:". Valores antigos, sem prefixo,
+ * continuam legíveis e são regravados criptografados na migração de init(). Sem SECRETS_KEY grava em texto puro, como antes.
+ * Nos arquivos do PC não há criptografia: são do próprio dono, em disco dele.
+ */
+const PREFIX = "enc1:";
+const canEncrypt = () => Buffer.from(process.env.SECRETS_KEY ?? "", "base64").length === 32;
+const seal = (v: string) => (canEncrypt() ? PREFIX + encrypt(v) : v);
+const open = (v: string) => (v.startsWith(PREFIX) ? decrypt(v.slice(PREFIX.length)) : v);
 
 // "default" fica na raiz de DATA_DIR (os arquivos de hoje); os outros em tenants/<id>/.
 const file = (t: string, key: string) => path.join(DATA_DIR, ...(t === "default" ? [] : ["tenants", encodeURIComponent(t)]), key);
@@ -38,7 +54,8 @@ export async function kvGet(key: string): Promise<string | null> {
   if (sql) {
     await table();
     const r = await sql`select value from kv where tenant = ${t} and key = ${key}`;
-    return (r[0]?.value as string | undefined) ?? null;
+    const v = r[0]?.value as string | undefined;
+    return v === undefined ? null : open(v);
   }
   try {
     return await fs.readFile(file(t, key), "utf8");
@@ -52,7 +69,7 @@ export async function kvPut(key: string, value: string): Promise<void> {
   const t = await scope();
   if (sql) {
     await table();
-    await sql`insert into kv (tenant, key, value) values (${t}, ${key}, ${value}) on conflict (tenant, key) do update set value = excluded.value, updated_at = now()`;
+    await sql`insert into kv (tenant, key, value) values (${t}, ${key}, ${seal(value)}) on conflict (tenant, key) do update set value = excluded.value, updated_at = now()`;
     return;
   }
   await fs.mkdir(path.dirname(file(t, key)), { recursive: true });

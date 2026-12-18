@@ -18,10 +18,11 @@ class ConfigActivity : Activity() {
         Vault.get(this, "url")?.let { url.setText(it) }
 
         // Veio do link de Minha conta: finwidget://config?u=...&t=...
+        // Só preenche: qualquer página ou app pode disparar este link, então quem confirma é a pessoa, tocando em Salvar.
         intent?.data?.let { link ->
             link.getQueryParameter("u")?.let { url.setText(it) }
             link.getQueryParameter("t")?.let { token.setText(it) }
-            if (!url.text.isNullOrBlank() && !token.text.isNullOrBlank()) save(url.text.toString(), token.text.toString(), status)
+            if (!url.text.isNullOrBlank() && !token.text.isNullOrBlank()) status.text = "Confira o endereço (${url.text}) e toque em Salvar."
         }
         findViewById<Button>(R.id.save).setOnClickListener { save(url.text.toString(), token.text.toString(), status) }
     }
