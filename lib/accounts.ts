@@ -31,6 +31,12 @@ export async function accessOf(email: string): Promise<{ allowed: boolean; admin
   return { allowed: !!u, admin: u?.role === "admin" };
 }
 
+/** Dono da instalação: o PC sem login ou o primeiro administrador do ADMIN_EMAILS. Só ele herda as credenciais da Pluggy das variáveis de ambiente. */
+export async function isOwner(): Promise<boolean> {
+  const email = await tenant();
+  return email === "default" || email === adminEnv()[0];
+}
+
 /** "default" (PC sem login) é do dono do PC: acesso total. */
 export async function me(): Promise<{ email: string; allowed: boolean; admin: boolean }> {
   const email = await tenant();

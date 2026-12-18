@@ -2,7 +2,7 @@ import "server-only";
 import { PluggyClient } from "pluggy-sdk";
 import { decrypt, encrypt } from "./crypto";
 import { kvDelete, kvGet, kvPut } from "./kv";
-import { me } from "./accounts";
+import { isOwner } from "./accounts";
 
 /** Credenciais da Pluggy de cada tenant, criptografadas no banco (chave em SECRETS_KEY). */
 export type Creds = { clientId: string; clientSecret: string; itemIds: string[] };
@@ -14,10 +14,10 @@ const fromEnv = (): Creds | null => {
   return clientId && clientSecret ? { clientId, clientSecret, itemIds: ids(process.env.PLUGGY_ITEM_IDS ?? "") } : null;
 };
 
-/** As do próprio tenant; na falta, as variáveis de ambiente, só para o PC ("default") e o admin (quem já usava assim). */
+/** As do próprio tenant; na falta, as variáveis de ambiente, só para o PC ("default") e o primeiro admin (quem já usava assim). Outro admin não herda as contas do dono. */
 export async function credentials(): Promise<Creds | null> {
   const raw = await kvGet(KEY);
-  const base = raw ? (JSON.parse(decrypt(raw)) as Creds) : (await me()).admin ? fromEnv() : null;
+  const base = raw ? (JSON.parse(decrypt(raw)) as Creds) : (await isOwner()) ? fromEnv() : null;
   if (!base) return null;
   const x = await readExtra();
   return { ...base, itemIds: [...new Set([...base.itemIds, ...x.add])].filter((i) => !x.del.includes(i)) };
