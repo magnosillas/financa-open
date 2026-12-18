@@ -85,7 +85,7 @@ export default async function Faturas({ searchParams }: { searchParams: Promise<
               <div className="card">
                 <h2>Já comprometido</h2>
                 <Bars
-                  label="Valor já comprometido nos próximos 6 meses; valores na lista abaixo"
+                  label="Valor já comprometido nos próximos 6 meses"
                   data={next.map((b) => ({ label: monthLabel(b.month).slice(0, 3), value: nextPlot(b.spend), href: `/faturas?mes=${b.month}`, tip: [{ text: brl(b.spend) }] }))}
                 />
                 <details>

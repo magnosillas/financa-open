@@ -137,7 +137,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ m
           ) : (
             <div className="donut">
               <Donut
-                label={`Gastos por categoria em ${label}; valores na lista ao lado`}
+                label={`Gastos por categoria em ${label}`}
                 center={brl(spentTotal)}
                 data={slices.map((c) => ({ label: c.name, value: slicePlot(c.total), color: c.color, href: c.href, tip: [{ text: `${brl(c.total)}, ${share(c.total)} do mês` }] }))}
               />

@@ -26,7 +26,7 @@
   --muted: #5c5c62;
   --accent: #1f57c3;
   --on-accent: #ffffff;
-  --green: #11804f;
+  --green: #0e6f45;
   --red: #c42645;
   --amber: #8f5b00;
   --shadow: 0 8px 24px rgb(0 0 0 / .1);
@@ -358,3 +358,9 @@ details > summary { cursor: pointer; }
 .vault-banner:hover { border-color: var(--accent); }
 
 .bigline { margin: 0 0 var(--s2); font-size: var(--fs-l); font-weight: 650; } .bigline.neg { color: var(--red); }
+
+/* Acessibilidade: alvo de toque de 44px (WCAG 2.5.5) */
+button.icon, .ai-id button.icon, .monthbar button.icon { width: 44px; height: 44px; }
+@media (pointer: coarse) {
+  .chip, .back, .menu-pop a, .scope button, .radio { min-height: 44px; }
+}
