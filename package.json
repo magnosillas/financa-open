@@ -7,7 +7,9 @@
   "scripts": {
     "dev": "next dev -H 127.0.0.1 -p 3333",
     "build": "next build",
-    "start": "next start -H 127.0.0.1 -p 3333"
+    "start": "next start -H 127.0.0.1 -p 3333",
+    "test": "node --test lib/*.test.mjs",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.21.0",

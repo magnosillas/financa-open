@@ -41,8 +41,9 @@ export async function removePluggy() {
 export async function inviteUser(form: FormData) {
   const email = str(form, "email");
   await addUser(email, form.get("admin") ? "admin" : "user");
-  const host = (await headers()).get("host");
-  await sendMail(email, "Você foi liberado nas Minhas Finanças", `Você foi liberado para usar o app.\nEntre com este e-mail em https://${host}\nDepois cadastre suas credenciais da Pluggy em Minha conta.`);
+  // APP_URL evita confiar no header Host, que o cliente controla.
+  const base = (process.env.APP_URL || `https://${(await headers()).get("host")}`).replace(/\/$/, "");
+  await sendMail(email, "Você foi liberado nas Minhas Finanças", `Você foi liberado para usar o app.\nEntre com este e-mail em ${base}\nDepois cadastre suas credenciais da Pluggy em Minha conta.`);
   revalidatePath("/conta");
 }
 

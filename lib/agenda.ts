@@ -42,7 +42,7 @@ export function agenda(s: Snapshot, view: Snapshot, days = 60): AgendaEvent[] {
     }
 
   // A Pluggy só informa o fim do contrato, não a data de cada parcela.
-  for (const l of s.loans) {
+  for (const l of s.loans ?? []) {
     const owed = l.payments?.contractOutstandingBalance ?? 0;
     const due = l.dueDate ? String(l.dueDate).slice(0, 10) : null;
     if (owed > 0 && inRange(due)) out.push({ date: due, kind: "emprestimo", name: l.productName, amount: owed });
