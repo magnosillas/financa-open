@@ -14,10 +14,10 @@ import { tenant } from "./tenant";
 const url = process.env.DATABASE_URL;
 const sql = url ? neon(url) : null;
 
-/** Cada pessoa é um tenant (o e-mail do Access); "default" é o PC sem login. Tenants que começam com "_" são do sistema. */
+/** Cada pessoa é um tenant (o e-mail do Access); "default" é o PC sem login; "_system" é do sistema. Um e-mail sempre tem "@", então nunca coincide com os dois últimos. */
 async function scope(): Promise<string> {
   const t = await tenant();
-  if (t !== "default" && !t.startsWith("_")) await assertAllowed(t);
+  if (t !== "default" && t !== "_system") await assertAllowed(t);
   return t;
 }
 
