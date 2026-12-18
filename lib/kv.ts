@@ -1,6 +1,7 @@
 import "server-only";
 import { promises as fs } from "node:fs";
 import path from "node:path";
+import { cache } from "react";
 import { neon } from "@neondatabase/serverless";
 import { DATA_DIR } from "./config";
 import { assertAllowed } from "./accounts";
@@ -97,13 +98,61 @@ export async function kvMigrateToKey(dk: Buffer): Promise<number> {
 // "default" fica na raiz de DATA_DIR (os arquivos de hoje); os outros em tenants/<id>/.
 const file = (t: string, key: string) => path.join(DATA_DIR, ...(t === "default" ? [] : ["tenants", encodeURIComponent(t)]), key);
 
+/**
+ * Memória de UMA requisição (React.cache): a mesma chave não vai duas vezes ao banco nem é aberta (descriptografada)
+ * duas vezes. Antes, o layout e a página liam e processavam o snapshot cada um por si. Fora de uma renderização
+ * (cron, rotas de API) cada chamada recebe um mapa novo, então não há dado velho. kvPut/kvDelete limpam a chave.
+ */
+type Memo = { raw: Map<string, Promise<string | null>>; opened: Map<string, Promise<string | null>>; queries: number };
+const memo = cache((): Memo => ({ raw: new Map(), opened: new Map(), queries: 0 }));
+/** Quantas idas ao banco esta requisição já fez (vai para o log de desempenho). */
+export const queryCount = () => memo().queries;
+const mk = (t: string, key: string) => `${t}\u0000${key}`;
+const forget = (t: string, key: string) => {
+  const m = memo();
+  m.raw.delete(mk(t, key));
+  m.opened.delete(mk(t, key));
+};
+
+/** Busca de uma vez várias chaves (uma ida ao banco em vez de uma por chave) e guarda na memória da requisição. */
+export async function kvPrefetch(keys: string[]): Promise<void> {
+  if (!sql) return;
+  const t = await scope();
+  const m = memo();
+  const need = keys.filter((k) => !m.raw.has(mk(t, k)));
+  if (!need.length) return;
+  const q = (async () => {
+    await table();
+    m.queries++;
+    const rows = await sql`select key, value from kv where tenant = ${t} and key = any(${need})`;
+    return new Map(rows.map((r) => [r.key as string, r.value as string]));
+  })();
+  for (const k of need) m.raw.set(mk(t, k), q.then((r) => r.get(k) ?? null));
+  await q.catch(() => {}); // o erro aparece em quem ler a chave
+}
+
 export async function kvGet(key: string): Promise<string | null> {
   const t = await scope();
   if (sql) {
-    await table();
-    const r = await sql`select value from kv where tenant = ${t} and key = ${key}`;
-    const v = r[0]?.value as string | undefined;
-    return v === undefined ? null : open(v);
+    const m = memo();
+    const id = mk(t, key);
+    let out = m.opened.get(id);
+    if (!out) {
+      let raw = m.raw.get(id);
+      if (!raw) {
+        raw = (async () => {
+          await table();
+          m.queries++;
+          const r = await sql`select value from kv where tenant = ${t} and key = ${key}`;
+          return (r[0]?.value as string | undefined) ?? null;
+        })();
+        m.raw.set(id, raw);
+      }
+      out = raw.then((v) => (v === null ? null : open(v)));
+      m.opened.set(id, out);
+      out.catch(() => m.opened.delete(id)); // erro (ex.: cofre trancado) não fica guardado
+    }
+    return out;
   }
   try {
     return await fs.readFile(file(t, key), "utf8");
@@ -115,9 +164,11 @@ export async function kvGet(key: string): Promise<string | null> {
 
 export async function kvPut(key: string, value: string): Promise<void> {
   const t = await scope();
+  forget(t, key);
   if (sql) {
     await table();
     await sql`insert into kv (tenant, key, value) values (${t}, ${key}, ${await seal(t, key, value)}) on conflict (tenant, key) do update set value = excluded.value, updated_at = now()`;
+    forget(t, key);
     if (key === VAULT_KEY) yes.add(t);
     return;
   }
@@ -132,6 +183,7 @@ export async function kvDelete(key: string): Promise<void> {
   if (sql) {
     await table();
     await sql`delete from kv where tenant = ${t} and key = ${key}`;
+    forget(t, key);
   } else await fs.rm(file(t, key), { force: true });
 }
 
@@ -191,6 +243,8 @@ export async function kvPurgeTenant(t: string): Promise<void> {
   if (sql) {
     await table();
     await sql`delete from kv where tenant = ${t}`;
+    memo().raw.clear();
+    memo().opened.clear();
     yes.delete(t);
     no.delete(t);
     return;
