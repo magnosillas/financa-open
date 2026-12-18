@@ -3,7 +3,7 @@ import { Bricolage_Grotesque, Figtree } from "next/font/google";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { loadAlerts, loadView } from "@/lib/view";
+import { loadAlerts, loadView, PAGE_KEYS } from "@/lib/view";
 import { addMonths, bankDates, monthKey, today } from "@/lib/analytics";
 import { billMonth } from "@/lib/bills";
 import { privacy } from "@/lib/privacy";
@@ -11,6 +11,7 @@ import Nav, { MonthBar } from "@/components/Nav";
 import ScopeToggle from "@/components/ScopeToggle";
 import { me } from "@/lib/accounts";
 import { vaultStatus } from "@/lib/vault";
+import { kvPrefetch, queryCount } from "@/lib/kv";
 import Toaster from "@/components/Toaster";
 import "./globals.css";
 
@@ -40,6 +41,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         </main>
       </body></html>
     );
+  await kvPrefetch(PAGE_KEYS); // uma consulta só para tudo o que a tela vai ler
+  const t0 = Date.now();
   // Dados com senha própria: sem a chave nada abre, então só a tela de senha aparece.
   const vault = await vaultStatus();
   if (vault === "setup" || vault === "locked") {
@@ -59,6 +62,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const mini = jar.get("nav")?.value === "mini";
   const current = monthKey(today());
   const alerts = loaded ? (await loadAlerts(loaded, current)).open.length : 0;
+  // Medida de desempenho: aparece nos logs da Vercel (busque por "perf:").
+  console.log(`perf: layout dados=${Date.now() - t0}ms consultas=${queryCount()} transacoes=${snap?.transactions.length ?? 0}`);
   const keys = snap
     ? [
         current,
