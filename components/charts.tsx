@@ -1,5 +1,6 @@
 "use client";
 import { useRouter } from "next/navigation";
+import { describe } from "@/lib/describe";
 import { Bar, BarChart, Cell, Line, LineChart, Pie, PieChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 /**
@@ -40,7 +41,7 @@ const axis = { tickLine: false, axisLine: false, interval: "preserveStartEnd" as
 export function Donut({ data, label, center }: { data: (Datum & { value: number; color: string })[]; label: string; center?: string }) {
   const router = useRouter();
   return (
-    <div className="chart" role="img" aria-label={label} style={{ width: 190, height: 190, position: "relative" }}>
+    <div className="chart" role="img" aria-label={describe(label, data)} style={{ width: 190, height: 190, position: "relative" }}>
       <PieChart width={190} height={190}>
         <Pie data={data} dataKey="value" nameKey="label" innerRadius={58} outerRadius={92} paddingAngle={1.5} cornerRadius={4} stroke="none" isAnimationActive={false} onClick={(_, i) => data[i]?.href && router.push(data[i].href)}>
           {data.map((d, i) => <Cell key={i} fill={d.color} cursor={d.href && "pointer"} />)}
@@ -54,7 +55,7 @@ export function Donut({ data, label, center }: { data: (Datum & { value: number;
 
 export function InOut({ data }: { data: (Datum & { in: number; out: number; inHref: string; outHref: string })[] }) {
   return (
-    <Frame height={220} label="Entradas e saídas por mês" hrefs={data.flatMap((d) => [d.inHref, d.outHref])}>
+    <Frame height={220} label={describe("Entradas e saídas por mês", data)} hrefs={data.flatMap((d) => [d.inHref, d.outHref])}>
       <BarChart data={data} barGap={3} margin={{ top: 8, right: 0, bottom: 0, left: 0 }}>
         <XAxis dataKey="label" {...axis} />
         <Tooltip content={Tip} cursor={{ fill: "var(--panel2)" }} isAnimationActive={false} />
@@ -67,7 +68,7 @@ export function InOut({ data }: { data: (Datum & { in: number; out: number; inHr
 
 export function Bars({ data, color = "var(--accent)", height = 110, label }: { data: (Datum & { value: number })[]; color?: string; height?: number; label: string }) {
   return (
-    <Frame height={height} label={label} hrefs={data.map((d) => d.href)}>
+    <Frame height={height} label={describe(label, data)} hrefs={data.map((d) => d.href)}>
       <BarChart data={data} margin={{ top: 4, right: 0, bottom: 0, left: 0 }}>
         <XAxis dataKey="label" {...axis} />
         <Tooltip content={Tip} cursor={{ fill: "var(--panel2)" }} isAnimationActive={false} />
@@ -79,7 +80,7 @@ export function Bars({ data, color = "var(--accent)", height = 110, label }: { d
 
 export function Worth({ data }: { data: (Datum & { value: number; t: number })[] }) {
   return (
-    <Frame height={190} label="Patrimônio líquido por dia">
+    <Frame height={190} label={describe("Patrimônio líquido por dia", data.length > 6 ? [data[0], data[Math.floor(data.length / 2)], data[data.length - 1]] : data)}>
       <LineChart data={data} margin={{ top: 10, right: 24, bottom: 0, left: 24 }}>
         <XAxis dataKey="t" type="number" domain={["dataMin", "dataMax"]} tickFormatter={(t) => data.find((d) => d.t === t)?.label ?? ""} ticks={[data[0].t, data[data.length - 1].t]} {...axis} />
         <YAxis hide domain={["dataMin", "dataMax"]} padding={{ top: 8, bottom: 12 }} />

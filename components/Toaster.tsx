@@ -19,7 +19,12 @@ export default function Toaster() {
       clearTimeout(timer);
     };
   }, []);
-  return <div role="status">{item && <div className={`toast ${item.error ? "error" : ""}`}>{item.text}</div>}</div>;
+  // A região fica sempre no HTML para o leitor de tela já a estar observando quando o aviso entra; erro interrompe (alert).
+  return (
+    <div aria-live="polite" aria-atomic="true">
+      {item && <div className={`toast ${item.error ? "error" : ""}`} role={item.error ? "alert" : undefined}>{item.text}</div>}
+    </div>
+  );
 }
 
 /** Formulário de server action que avisa quando terminou. */
