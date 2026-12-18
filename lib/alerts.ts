@@ -2,7 +2,7 @@ import { addMonths, byCategory, countedTx, isExpense, monthKey, today } from "./
 import { groupInfo } from "./categories";
 import type { TxFilter } from "./links";
 import { agenda } from "./agenda";
-import { cardBill } from "./bills";
+import { cardBill, duplicateCharges, reconcile } from "./bills";
 import { budgetUsage, monthElapsed, paceWarning, type Budgets } from "./budgets";
 import { addDays, subscriptions } from "./recurring";
 import { ruleKey } from "./rules";
@@ -67,6 +67,11 @@ export function alerts(
       const usual = avg(before(m).map((x) => cardBill(s, c, x).spend));
       if (usual > 0 && b.spend > usual * 1.2 && b.spend - usual > 30)
         add("atencao", `fatura|${c.id}|${m}`, `Gasto na fatura de ${m.slice(5)}/${m.slice(0, 4)} do ${f.account(s, c)} está ${pct(b.spend, usual)} acima da média: ${f.brl(b.spend)} contra ${f.brl(usual)}.`, `/faturas?mes=${m}`);
+      const rec = reconcile(b);
+      if (rec?.alert)
+        add("atencao", `confere|${c.id}|${m}`, `A fatura de ${m.slice(5)}/${m.slice(0, 4)} do ${f.account(s, c)} não confere: o banco cobra ${f.brl(b.total)} e as compras somam ${f.brl(b.total - rec.gap)} (diferença de ${f.brl(Math.abs(rec.gap))}).`, `/faturas?mes=${m}`);
+      for (const d of duplicateCharges(b.txs).slice(0, 3))
+        add("atencao", `duplicada|${c.id}|${d.ids[0]}`, `Possível cobrança duplicada no ${f.account(s, c)}: ${f.text(d.description)}, ${f.brl(Math.abs(d.amount))} ${d.count} vezes em ${d.date.slice(8)}/${d.date.slice(5, 7)}.`, `/faturas?mes=${m}`);
       if (b.status === "parcial")
         add("critico", `parcial|${c.id}|${m}`, `Fatura do ${f.account(s, c)} paga em parte: ${f.brl(b.paid)} de ${f.brl(b.total)}. O resto passa para a próxima.`, `/faturas?mes=${m}`);
     }
