@@ -72,6 +72,7 @@ export function recurring(s: Snapshot) {
       previous,
       isNew: txs.length === 2,
       last: day(last.date),
+      accountId: last.accountId,
       next,
       foreign: !!last.currencyCode && last.currencyCode !== "BRL",
       txIds: run.map((t) => t.id),

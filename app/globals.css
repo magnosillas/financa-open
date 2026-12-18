@@ -356,3 +356,5 @@ details > summary { cursor: pointer; }
 
 .vault-banner { display: block; margin-bottom: var(--s4); padding: var(--s3) var(--s4); border: 1px solid var(--line); border-radius: var(--r-control); background: var(--panel); color: var(--text); font-size: var(--fs-s); text-decoration: none; }
 .vault-banner:hover { border-color: var(--accent); }
+
+.bigline { margin: 0 0 var(--s2); font-size: var(--fs-l); font-weight: 650; } .bigline.neg { color: var(--red); }
