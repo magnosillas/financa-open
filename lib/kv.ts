@@ -146,3 +146,55 @@ export async function kvList(dir: string): Promise<string[]> {
   const names = await fs.readdir(file(t, dir)).catch(() => [] as string[]);
   return names.map((n) => `${dir}/${n}`);
 }
+
+/** Todas as chaves da pessoa (inclusive as de pastas, como chats/<id>.json). */
+async function kvKeys(): Promise<string[]> {
+  const t = await scope();
+  if (sql) {
+    await table();
+    return (await sql`select key from kv where tenant = ${t} order by key`).map((x) => x.key as string);
+  }
+  const walk = async (dir: string, prefix: string): Promise<string[]> => {
+    const ents = await fs.readdir(dir, { withFileTypes: true }).catch(() => []);
+    const out: string[] = [];
+    for (const e of ents) {
+      if (e.name.endsWith(".tmp")) continue;
+      if (e.isDirectory()) { if (!(t === "default" && ["tenants", "import"].includes(e.name) && !prefix)) out.push(...(await walk(path.join(dir, e.name), `${prefix}${e.name}/`))); }
+      else out.push(prefix + e.name);
+    }
+    return out;
+  };
+  return walk(file(t, "").replace(/[\\/]$/, ""), "");
+}
+
+/** Chaves que não saem na exportação: o cofre (só serve ao app) e os segredos criptografados com a chave do servidor (credenciais da Pluggy e token do widget, ambos ".enc"). */
+const NOT_EXPORTED = (k: string) => k === VAULT_KEY || k.endsWith(".enc");
+
+/** Tudo o que o app guarda desta pessoa, já aberto (precisa da chave pessoal destravada). Serve ao "exportar meus dados". */
+export async function kvExport(): Promise<Record<string, unknown>> {
+  const out: Record<string, unknown> = {};
+  for (const k of await kvKeys()) {
+    if (NOT_EXPORTED(k)) continue;
+    const v = await kvGet(k);
+    if (v === null) continue;
+    try { out[k] = JSON.parse(v); } catch { out[k] = v; }
+  }
+  return out;
+}
+
+/**
+ * Apaga tudo de um tenant. Não confere permissão: quem chama (lib/erase.ts) já decidiu que a pessoa ou o administrador pode.
+ * Nunca apaga o tenant do sistema.
+ */
+export async function kvPurgeTenant(t: string): Promise<void> {
+  if (t === "_system") throw new Error("O espaço do sistema não pode ser apagado.");
+  if (sql) {
+    await table();
+    await sql`delete from kv where tenant = ${t}`;
+    yes.delete(t);
+    no.delete(t);
+    return;
+  }
+  if (t === "default") throw new Error("No modo arquivo (PC) apague a pasta de dados direto.");
+  await fs.rm(path.join(DATA_DIR, "tenants", encodeURIComponent(t)), { recursive: true, force: true });
+}

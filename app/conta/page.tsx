@@ -10,7 +10,7 @@ import { ActionForm } from "@/components/Toaster";
 import { myWidgetToken } from "@/lib/widget";
 import { dataKeyForDevice, vaultStatus } from "@/lib/vault";
 import { headers } from "next/headers";
-import { addItemById, createWidgetToken, dropWidgetToken, dropItem, dropUser, inviteUser, toggleAdmin, removePluggy, savePluggy, testMail } from "./actions";
+import { addItemById, createWidgetToken, dropWidgetToken, dropItem, dropUser, eraseMyData, eraseOtherUser, inviteUser, toggleAdmin, removePluggy, savePluggy, testMail } from "./actions";
 
 export const dynamic = "force-dynamic";
 
@@ -108,6 +108,22 @@ export default async function Conta() {
         </section>
       )}
 
+      {who.email !== "default" && (
+        <section className="card" style={{ marginBottom: 16 }}>
+          <h2>Meus dados</h2>
+          <p className="muted">Baixe uma cópia de tudo o que o app guarda sobre você (transações, regras, metas, conversas). As credenciais da Pluggy e o token do widget não entram. Se você usa senha de proteção, destrave antes.</p>
+          <p><a className="btn" href="/api/meus-dados" download>Exportar meus dados (JSON)</a></p>
+          <details>
+            <summary>Excluir meus dados</summary>
+            <ActionForm action={eraseMyData} done="Dados apagados" fail="Digite APAGAR para confirmar.">
+              <p className="muted">Apaga do servidor tudo o que é seu: dados sincronizados, regras, conversas, credenciais da Pluggy, avisos no celular e token do widget. Não dá para desfazer. Os bancos conectados na Pluggy continuam lá; remova-os no painel da Pluggy se quiser.</p>
+              <p><label><input type="checkbox" name="access" /> também encerrar o meu acesso</label></p>
+              <input name="confirm" placeholder="APAGAR" autoComplete="off" /> <button>Excluir meus dados</button>
+            </ActionForm>
+          </details>
+        </section>
+      )}
+
       {who.admin && (
         <section className="card">
           <h2>Pessoas com acesso</h2>
@@ -118,6 +134,16 @@ export default async function Conta() {
               <span style={{ display: "flex", gap: 8 }}>
               {u.email !== who.email && <ActionForm action={toggleAdmin} done="Papel alterado"><input type="hidden" name="email" value={u.email} /><input type="hidden" name="role" value={u.role} /><button className="ghost">{u.role === "admin" ? "Tirar admin" : "Tornar admin"}</button></ActionForm>}
               <ActionForm action={dropUser} done="Removido"><input type="hidden" name="email" value={u.email} /><button className="ghost">Remover</button></ActionForm>
+              {u.email !== who.email && (
+                <details>
+                  <summary className="muted"><small>Apagar dados</small></summary>
+                  <ActionForm action={eraseOtherUser} done="Pessoa removida e dados apagados" fail="Digite APAGAR para confirmar.">
+                    <input type="hidden" name="email" value={u.email} />
+                    <p className="muted"><small>Remove o acesso e apaga tudo de {u.email}. Não dá para desfazer.</small></p>
+                    <input name="confirm" placeholder="APAGAR" autoComplete="off" /> <button className="ghost">Apagar</button>
+                  </ActionForm>
+                </details>
+              )}
               </span>
             </div>
           ))}

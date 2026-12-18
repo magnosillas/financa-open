@@ -1,5 +1,9 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { DK_COOKIE } from "@/lib/dk";
+import { eraseUser } from "@/lib/erase";
 import { headers } from "next/headers";
 import { addUser, me, removeUser, setRole } from "@/lib/accounts";
 import { sendMail } from "@/lib/mail";
@@ -81,5 +85,25 @@ export async function createWidgetToken() {
 }
 export async function dropWidgetToken() {
   await revokeWidgetToken();
+  revalidatePath("/conta");
+}
+
+const CONFIRM = "APAGAR";
+
+/** "Excluir meus dados": a pessoa digita APAGAR. Com "encerrar acesso" ela também sai da lista de liberados. */
+export async function eraseMyData(form: FormData) {
+  if (str(form, "confirm").trim().toUpperCase() !== CONFIRM) throw new Error(`Digite ${CONFIRM} para confirmar.`);
+  const { accessRemoved } = await eraseUser((await me()).email, !!form.get("access"));
+  (await cookies()).delete(DK_COOKIE);
+  revalidatePath("/", "layout");
+  if (accessRemoved) redirect("/") // o layout mostra "sem acesso" a quem saiu da lista;
+}
+
+/** Administrador: remove a pessoa e apaga tudo o que ela tinha. */
+export async function eraseOtherUser(form: FormData) {
+  const email = str(form, "email");
+  if (email === (await me()).email) throw new Error("Para apagar os seus dados use \"Excluir meus dados\".");
+  if (str(form, "confirm").trim().toUpperCase() !== CONFIRM) throw new Error(`Digite ${CONFIRM} para confirmar.`);
+  await eraseUser(email, true);
   revalidatePath("/conta");
 }
