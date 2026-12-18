@@ -3,7 +3,6 @@ import BudgetRow from "@/components/BudgetRow";
 import EditLimit from "@/components/EditLimit";
 import Empty from "@/components/Empty";
 import { ActionForm } from "@/components/Toaster";
-import { aiProvider } from "@/lib/ai";
 import { cardNumber, ME, monthLabel, parseMonth } from "@/lib/analytics";
 import { budgetUsage } from "@/lib/budgets";
 import { privacy } from "@/lib/privacy";
@@ -29,7 +28,7 @@ export default async function Orcamento({ searchParams }: { searchParams: Promis
       {!hidden && (
         <BudgetForm
           month={month}
-          ai={aiProvider() !== "off"}
+         
           categories={(s.groups ?? []).filter((g) => g.id !== "interno" && g.id !== "renda").map((g) => ({ value: `category:${g.id}`, label: g.name }))}
           cards={cardNos.map((n, i) => ({ value: `card:${n}`, label: card(n, cards, i) }))}
         />
@@ -49,7 +48,7 @@ export default async function Orcamento({ searchParams }: { searchParams: Promis
           <div key={i} style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center", padding: "12px 0" }}>
             <BudgetRow u={u} s={s} cards={cards} i={i} month={month} volta={`/orcamento?mes=${month}`} />
             {mine && u.kind === "card" && (cards[u.key]?.owner || ME) !== ME && <span className="pill">de outra pessoa: veja em Todos</span>}
-            {!hidden && <EditLimit target={`${u.kind}:${u.key}`} limit={u.limit} month={month} ai={aiProvider() !== "off"} />}
+            {!hidden && <EditLimit target={`${u.kind}:${u.key}`} limit={u.limit} month={month} />}
             {!hidden && (
               <ActionForm action={saveBudget} done="Limite removido">
                 <input type="hidden" name="target" value={`${u.kind}:${u.key}`} />

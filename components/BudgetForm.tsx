@@ -7,7 +7,7 @@ import { ActionForm } from "./Toaster";
 type Opt = { value: string; label: string };
 
 /** Cria um limite: escolhe a categoria ou o cartão e, se quiser, pede uma sugestão de valor. */
-export default function BudgetForm({ categories, cards, month, ai }: { categories: Opt[]; cards: Opt[]; month: string; ai: boolean }) {
+export default function BudgetForm({ categories, cards, month }: { categories: Opt[]; cards: Opt[]; month: string }) {
   const [target, setTarget] = useState("");
   return (
     <ActionForm action={saveBudget} done="Limite salvo" className="filters form-stack">
@@ -16,7 +16,7 @@ export default function BudgetForm({ categories, cards, month, ai }: { categorie
         <optgroup label="Categorias">{categories.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</optgroup>
         <optgroup label="Cartões">{cards.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</optgroup>
       </select>
-      <LimitField target={target} month={month} ai={ai} />
+      <LimitField target={target} month={month} />
       <button>Salvar limite</button>
     </ActionForm>
   );
