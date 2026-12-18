@@ -7,6 +7,10 @@ import { privacy } from "@/lib/privacy";
 import { aiProvider, groqError, groqFetch, groqPanel, ollamaModel, ollamaUrl, type Turn } from "@/lib/ai";
 import { runTool, TOOLS } from "@/lib/aiTools";
 import type { Loaded } from "@/lib/view";
+import { takeAiQuota } from "@/lib/aiQuota";
+
+const MAX_TURNS = 100;
+const MAX_USER_CHARS = 4000;
 
 export const dynamic = "force-dynamic";
 
@@ -45,6 +49,13 @@ async function handle(req: Request) {
   if (!loaded) return Response.json({ error: "Sincronize os dados primeiro." }, { status: 400 });
 
   const { messages, mes, chatId } = (await req.json()) as { messages: Msg[]; mes?: string; chatId: string };
+  if (!Array.isArray(messages) || messages.length === 0 || messages.length > MAX_TURNS || messages.some((m) => typeof m?.content !== "string" || (m.role === "user" && m.content.length > MAX_USER_CHARS)))
+    return Response.json({ error: `Mensagem grande demais (máximo ${MAX_USER_CHARS} caracteres por pergunta).` }, { status: 413 });
+  // Só a Groq divide uma chave entre várias pessoas; Ollama e Anthropic próprios não entram na cota.
+  if (aiProvider() === "groq") {
+    const q = await takeAiQuota();
+    if (!q.ok) return Response.json({ error: `Você chegou ao limite de ${q.limit} perguntas por dia no assistente. Volta amanhã (a cota é dividida entre todos).` }, { status: 429 });
+  }
   const month = parseMonth(mes);
   const context = (compact: boolean, safe = false) => financialContext(loaded, { compact, safe, month });
   const save = (answer: string) => saveChat(chatId, month, [...messages, { role: "assistant", content: answer }]);
