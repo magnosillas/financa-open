@@ -75,6 +75,10 @@ export async function removeUser(email: string): Promise<void> {
   await writeUsers((await readUsers()).filter((u) => u.email !== e));
 }
 
+/** Para lib/erase.ts, que já conferiu quem pode (a própria pessoa ou um administrador). */
+export const removeUserUnchecked = async (email: string): Promise<void> => writeUsers((await readUsers()).filter((u) => u.email !== clean(email)));
+export const adminEnvEmails = adminEnv;
+
 /** Quem a sincronização diária percorre: administradores e usuários liberados. */
 export async function allTenants(): Promise<string[]> {
   return [...new Set([...adminEnv(), ...(await readUsers()).map((u) => u.email)])];

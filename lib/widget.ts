@@ -50,3 +50,10 @@ export async function ownerOfWidgetToken(token: string): Promise<string | null> 
   if (!/^fw_[0-9a-f]{64}$/.test(token)) return null;
   return (await readIndex())[hash(token)]?.email ?? null;
 }
+
+/** Invalida o token de qualquer pessoa (apagar os dados dela). Quem chama já conferiu a permissão. */
+export async function revokeWidgetTokenOf(email: string): Promise<void> {
+  const index = await readIndex();
+  for (const [h, v] of Object.entries(index)) if (v.email === email) delete index[h];
+  await writeIndex(index);
+}
