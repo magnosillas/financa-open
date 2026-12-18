@@ -103,10 +103,12 @@ const file = (t: string, key: string) => path.join(DATA_DIR, ...(t === "default"
  * duas vezes. Antes, o layout e a página liam e processavam o snapshot cada um por si. Fora de uma renderização
  * (cron, rotas de API) cada chamada recebe um mapa novo, então não há dado velho. kvPut/kvDelete limpam a chave.
  */
-type Memo = { raw: Map<string, Promise<string | null>>; opened: Map<string, Promise<string | null>>; queries: number };
-const memo = cache((): Memo => ({ raw: new Map(), opened: new Map(), queries: 0 }));
+type Memo = { raw: Map<string, Promise<string | null>>; opened: Map<string, Promise<string | null>>; queries: number; ms: number };
+const memo = cache((): Memo => ({ raw: new Map(), opened: new Map(), queries: 0, ms: 0 }));
 /** Quantas idas ao banco esta requisição já fez (vai para o log de desempenho). */
 export const queryCount = () => memo().queries;
+/** Quanto tempo (ms) essas idas ao banco levaram, contando a criação da tabela no primeiro uso da instância. */
+export const queryMs = () => memo().ms;
 const mk = (t: string, key: string) => `${t}\u0000${key}`;
 const forget = (t: string, key: string) => {
   const m = memo();
@@ -122,9 +124,11 @@ export async function kvPrefetch(keys: string[]): Promise<void> {
   const need = keys.filter((k) => !m.raw.has(mk(t, k)));
   if (!need.length) return;
   const q = (async () => {
+    const t0 = Date.now();
     await table();
     m.queries++;
     const rows = await sql`select key, value from kv where tenant = ${t} and key = any(${need})`;
+    m.ms += Date.now() - t0;
     return new Map(rows.map((r) => [r.key as string, r.value as string]));
   })();
   for (const k of need) m.raw.set(mk(t, k), q.then((r) => r.get(k) ?? null));
@@ -141,9 +145,11 @@ export async function kvGet(key: string): Promise<string | null> {
       let raw = m.raw.get(id);
       if (!raw) {
         raw = (async () => {
+          const t0 = Date.now();
           await table();
           m.queries++;
           const r = await sql`select value from kv where tenant = ${t} and key = ${key}`;
+          m.ms += Date.now() - t0;
           return (r[0]?.value as string | undefined) ?? null;
         })();
         m.raw.set(id, raw);

@@ -12,7 +12,7 @@ import Nav, { MonthBar } from "@/components/Nav";
 import ScopeToggle from "@/components/ScopeToggle";
 import { me } from "@/lib/accounts";
 import { vaultStatus } from "@/lib/vault";
-import { kvPrefetch, queryCount } from "@/lib/kv";
+import { kvPrefetch, queryCount, queryMs } from "@/lib/kv";
 import Toaster from "@/components/Toaster";
 import "./globals.css";
 
@@ -64,7 +64,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const current = monthKey(today());
   const alerts = loaded ? (await loadAlerts(loaded, current)).open.length : 0;
   // Medida de desempenho: aparece nos logs da Vercel (busque por "perf:").
-  console.log(`perf: layout dados=${Date.now() - t0}ms consultas=${queryCount()} transacoes=${snap?.transactions.length ?? 0}`);
+  console.log(`perf: layout dados=${Date.now() - t0}ms consultas=${queryCount()} banco=${queryMs()}ms transacoes=${snap?.transactions.length ?? 0}`);
   const keys = snap
     ? [
         current,

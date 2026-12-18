@@ -170,7 +170,14 @@ export function isIncome(t: Transaction, cards: Set<string>): boolean {
  * Data de hoje (YYYY-MM-DD) no fuso do usuário. Na Vercel o servidor roda em UTC, e aí o dia virava às 21h no Brasil:
  * uma parcela de amanhã já entrava como gasto de hoje. APP_TZ muda o fuso; o padrão é o de Brasília.
  */
-export const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: process.env.APP_TZ || "America/Sao_Paulo" });
+const dayFormats = new Map<string, Intl.DateTimeFormat>();
+export const today = () => {
+  // Criar o formatador de Intl é caro (~0,3 ms) e isFuture() chama today() uma vez por transação: um por fuso, reaproveitado.
+  const tz = process.env.APP_TZ || "America/Sao_Paulo";
+  let f = dayFormats.get(tz);
+  if (!f) dayFormats.set(tz, (f = new Intl.DateTimeFormat("sv-SE", { timeZone: tz })));
+  return f.format(new Date());
+};
 export function isFuture(t: Transaction): boolean {
   return String(t.date).slice(0, 10) > today();
 }
@@ -228,8 +235,8 @@ export function totals(txs: Transaction[], cards: Set<string>) {
   return v;
 }
 
-export const brl = (n: number) =>
-  n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const real = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+export const brl = (n: number) => real.format(n);
 
 export const monthKey = (d: string | Date) => String(d).slice(0, 7); // YYYY-MM
 export const monthLabel = (key: string) => {
