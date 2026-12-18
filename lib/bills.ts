@@ -101,3 +101,33 @@ function isOpen(month: string, close: string | null): boolean {
   const prevClose = `${addMonths(close.slice(0, 7), -1)}-${close.slice(8)}`;
   return today() > prevClose && today() <= close;
 }
+
+/** Diferença acima da qual vira aviso: abaixo disso é arredondamento ou desconto de centavos do banco. */
+export const GAP_ALERT = 1;
+const GAP_OK = 0.05;
+
+/**
+ * Conferência da fatura contra o total do banco. Só existe com a fatura fechada que o banco mandou;
+ * antes disso o total é conta nossa e não há com o que comparar. gap > 0: o banco cobra mais do que a lista soma.
+ */
+export function reconcile(b: Pick<ReturnType<typeof cardBill>, "official" | "gap">): { ok: boolean; gap: number; alert: boolean } | null {
+  if (!b.official) return null;
+  return { ok: Math.abs(b.gap) < GAP_OK, gap: b.gap, alert: Math.abs(b.gap) > GAP_ALERT };
+}
+
+/**
+ * Cobranças que parecem repetidas no mesmo cartão: mesmo dia, mesmo valor e mesma descrição, duas ou mais vezes.
+ * Só avisa, porque duas compras iguais no mesmo dia também acontecem de verdade (dois cafés).
+ */
+export function duplicateCharges(txs: Transaction[]): { description: string; amount: number; date: string; count: number; ids: string[] }[] {
+  const groups = new Map<string, Transaction[]>();
+  for (const t of txs) {
+    if (t.type !== "DEBIT") continue;
+    const k = `${t.accountId}|${day(t.date)}|${t.amount}|${(t.description ?? "").trim().toLowerCase()}`;
+    groups.set(k, [...(groups.get(k) ?? []), t]);
+  }
+  return [...groups.values()]
+    .filter((g) => g.length > 1)
+    .map((g) => ({ description: g[0].merchant?.name || g[0].description, amount: g[0].amount, date: day(g[0].date), count: g.length, ids: g.map((t) => t.id).sort() }))
+    .sort((a, b) => b.amount * b.count - a.amount * a.count);
+}

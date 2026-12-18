@@ -5,7 +5,7 @@ import Money from "@/components/Money";
 import { ActionForm } from "@/components/Toaster";
 import TxList from "@/components/TxList";
 import { addMonths, bankColor, byOwner, groupByCard, institution, isFuture, ME, monthLabel, parseMonth } from "@/lib/analytics";
-import { billStatus, cardBill } from "@/lib/bills";
+import { billStatus, cardBill, duplicateCharges, reconcile } from "@/lib/bills";
 import { privacy } from "@/lib/privacy";
 import { makeRows, type Row } from "@/lib/rows";
 import { loadView } from "@/lib/view";
@@ -41,6 +41,8 @@ export default async function Faturas({ searchParams }: { searchParams: Promise<
       {cards.map(({ card, bill, next, rows }) => {
         const bank = institution(s, card);
         const owners = byOwner(bill.txs, info);
+        const rec = reconcile(bill);
+        const dups = duplicateCharges(bill.txs);
         const nextPlot = plot(Math.max(...next.map((b) => b.spend)));
         return (
           <article className="bill" key={card.id}>
@@ -72,7 +74,15 @@ export default async function Faturas({ searchParams }: { searchParams: Promise<
                 {!bill.official && <p className="muted"><small>Valor e datas estimados: o banco ainda não enviou esta fatura fechada.</small></p>}
                 {bill.status === "parcial" && <p className="muted"><small>O banco informou {brl(bill.paid)} pagos; o resto passa para a próxima fatura.</small></p>}
                 {bill.previousOnTime && <p className="muted"><small>A fatura anterior ainda está no prazo e não entra neste total.</small></p>}
-                {Math.abs(bill.gap) > 0.05 && <p className="muted"><small>A lista está {brl(Math.abs(bill.gap))} diferente do total do banco: o histórico deste mês está incompleto.</small></p>}
+                {rec && (
+                  <p className="muted" role={rec.alert ? "alert" : undefined}>
+                    <span className={`pill ${rec.ok ? "ok" : rec.alert ? "bad" : "warn"}`}>{rec.ok ? "confere" : `diferença de ${brl(Math.abs(rec.gap))}`}</span>{" "}
+                    <small>{rec.ok ? "A soma das compras bate com o total do banco." : rec.gap > 0 ? "O banco cobra mais do que a lista soma: falta compra no histórico deste mês." : "A lista soma mais do que o banco cobra: pode haver compra repetida ou de outra fatura."}</small>
+                  </p>
+                )}
+                {dups.map((x) => (
+                  <p className="muted" key={x.ids[0]}><span className="pill warn">possível duplicada</span> <small>{text(x.description)}: {brl(Math.abs(x.amount))} {x.count} vezes em {d(x.date)}. Confira com o banco; duas compras iguais no mesmo dia também acontecem.</small></p>
+                ))}
               </div>
 
               {owners.length > 1 && (
