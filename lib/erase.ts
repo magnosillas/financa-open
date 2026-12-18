@@ -1,5 +1,6 @@
 import "server-only";
 import { adminEnvEmails, me, removeUserUnchecked } from "./accounts";
+import { setAccessEmail } from "./cfAccess";
 import { kvPurgeTenant } from "./kv";
 import { withTenant } from "./tenant";
 import { revokeWidgetTokenOf } from "./widget";
@@ -21,6 +22,7 @@ export async function eraseUser(email: string, removeAccess: boolean): Promise<{
   const protectedAdmin = adminEnvEmails().includes(target);
   if (removeAccess && !protectedAdmin) {
     await removeUserUnchecked(target);
+    await setAccessEmail(target, false).catch(() => {}); // os dados já foram apagados; se o Cloudflare falhar, o app barra de qualquer forma
     return { accessRemoved: true };
   }
   return { accessRemoved: false };

@@ -90,7 +90,7 @@ O botão clona o repositório e pede as variáveis principais; o banco (passo 2)
    - `CRON_SECRET`: `openssl rand -hex 32` (protege a sincronização diária)
    - `ADMIN_EMAILS`: o seu e-mail
    - `AI_PROVIDER=groq` e `GROQ_API_KEY` (ou `off`; o Ollama só existe no PC)
-   - opcionais: `SMTP_*` e `APP_URL` para e-mails, `AI_PRIVATE=1`
+   - opcionais: `SMTP_*` e `APP_URL` para e-mails, `AI_PRIVATE=1`, `CF_API_TOKEN` e `CF_ACCOUNT_ID`/`CF_ACCESS_APP_ID`/`CF_ACCESS_POLICY_ID` (libera no Access sozinho quem você convida; sem eles, adicione o e-mail na política do Cloudflare à mão)
 5. **Deploy**. Abra o site, entre pelo Cloudflare Access e cadastre as credenciais da Pluggy em **Minha conta** (ficam criptografadas no banco). O `vercel.json` já agenda a sincronização diária (`/api/cron/sync`); ajuste a região e o horário se quiser.
 
 Guias: [Pluggy](docs/pluggy.md) e [Groq](docs/groq.md). A lista completa de variáveis está em [`.env.example`](.env.example).
