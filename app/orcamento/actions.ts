@@ -1,7 +1,10 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { privacy } from "@/lib/privacy";
-import { addMonths, byCategory, parseMonth } from "@/lib/analytics";
+import { aiProvider, askAI } from "@/lib/ai";
+import { takeAiQuota } from "@/lib/aiQuota";
+import { addMonths, brl, byCategory, parseMonth } from "@/lib/analytics";
+import { monthlyBase, roundLimit, suggestFromBase } from "@/lib/budgetSuggest";
 import { readBudgets, writeBudgets } from "@/lib/store";
 import { loadView } from "@/lib/view";
 
@@ -36,4 +39,38 @@ export async function suggestBudgets(form: FormData) {
   }
   await writeBudgets(budgets);
   revalidatePath("/", "layout");
+}
+
+export type LimitSuggestion = { value?: number; note: string };
+
+/** Sugere o valor do limite para um alvo ("category:id" ou "card:final"). Começa pela média dos meses anteriores; se a IA estiver ligada e com cota, ela refina o valor. Não grava nada: o usuário ajusta e salva. */
+export async function suggestLimit(target: string, month: string): Promise<LimitSuggestion> {
+  const loaded = await loadView();
+  if (!loaded || (await privacy()).hidden) return { note: "Sem dados para sugerir." };
+  const base = monthlyBase(loaded.view, target, parseMonth(month));
+  const avg = suggestFromBase(base);
+  if (!avg) return { note: "Ainda não há gastos nos meses anteriores para calcular a média." };
+  const list = base.map((b) => `${b.month.slice(5)}/${b.month.slice(0, 4)}: ${brl(b.total)}`).join(", ");
+  const byAverage = { value: avg.value, note: `Média dos últimos ${base.length} ${base.length === 1 ? "mês" : "meses"} (${list}) = ${brl(avg.average)}, arredondada para ${brl(avg.value)}.` };
+  if (aiProvider() === "off") return byAverage;
+
+  try {
+    if (aiProvider() === "groq" && !(await takeAiQuota()).ok) return byAverage;
+    // Vai só o tipo do alvo e os totais por mês: sem lojas, sem descrições.
+    const name = target.startsWith("card:") ? "um cartão de crédito" : `a categoria "${loaded.view.groups?.find((g) => `category:${g.id}` === target)?.name ?? "gastos"}"`;
+    const answer = await askAI(
+      "Você ajuda a definir o limite mensal de gastos em um app de finanças pessoais. Responda em uma linha, no formato: VALOR; motivo curto. VALOR é só o número em reais, sem símbolo.",
+      `Gastos mensais de ${name}: ${base.map((b) => b.total.toFixed(2)).join(", ")} (do mais antigo ao mais recente). A média arredondada é ${avg.value}. Sugira um limite mensal realista, levando em conta a tendência; pode manter a média.`,
+    );
+    const [raw, ...rest] = answer.trim().split(";");
+    const clean = raw.includes(",") ? raw.replace(/\./g, "").replace(",", ".") : raw;
+    const v = Number(/\d+(?:\.\d+)?/.exec(clean)?.[0]);
+    const why = rest.join(";").replace(/\s+/g, " ").trim().slice(0, 160);
+    const top = Math.max(...base.map((b) => b.total));
+    // Resposta fora do razoável ou sem motivo: fica com a média, sem barulho.
+    if (!Number.isFinite(v) || v <= 0 || v > top * 3 || !why) return byAverage;
+    return { value: roundLimit(v), note: `${byAverage.note} IA sugere ${brl(roundLimit(v))}: ${why}` };
+  } catch {
+    return byAverage;
+  }
 }
