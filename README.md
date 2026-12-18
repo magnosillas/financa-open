@@ -76,6 +76,12 @@ Com Anthropic ou Groq, a cada pergunta vai um resumo (saldos, faturas, totais po
 
 Pensado para uma instalação sua (e, se quiser, de poucas pessoas de confiança).
 
+[![Deploy com a Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fmagnosillas%2Ffinanca-open&env=SECRETS_KEY,CRON_SECRET,ADMIN_EMAILS,CF_ACCESS_TEAM_DOMAIN,CF_ACCESS_AUD&envDescription=Veja%20o%20passo%20a%20passo%20no%20README&envLink=https%3A%2F%2Fgithub.com%2Fmagnosillas%2Ffinanca-open%23publicando-a-sua-pr%C3%B3pria-vers%C3%A3o-vercel)
+
+O botão clona o repositório e pede as variáveis principais; o banco (passo 2) e o Cloudflare Access (passo 3) você ainda configura à mão.
+
+> **Várias pessoas só funcionam com Postgres.** No modo arquivo (PC) há uma instalação para uma pessoa; a pasta `data/import` e os arquivos em `data/` são globais.
+
 1. **Fork** deste repositório e importe na [Vercel](https://vercel.com).
 2. **Banco**: adicione um Postgres (por exemplo, Neon pela aba Storage). Isso cria a `DATABASE_URL`. Sem banco, a nuvem não guarda nada.
 3. **Proteção com Cloudflare Access** (obrigatória na nuvem): coloque o domínio do app atrás do [Cloudflare Zero Trust Access](https://developers.cloudflare.com/cloudflare-one/policies/access/) liberando só os seus e-mails. Copie o domínio da equipe e o **AUD** da aplicação para `CF_ACCESS_TEAM_DOMAIN` e `CF_ACCESS_AUD`. Na Vercel, sem eles o app responde 503 e não mostra nada.
@@ -114,11 +120,11 @@ lib/ai*.ts        assistente (provedores e ferramentas)
 proxy.ts          proteção por Cloudflare Access
 ```
 
-Testes dos cálculos: `node --test lib/analytics.test.mjs`.
+Testes: `npm test` (cálculos em `lib/*.test.mjs`). Antes de um PR: `npm run typecheck && npm test && npm run build`.
 
 ## Contribuindo
 
-Issues e PRs são bem-vindos. Mantenha o foco em privacidade: nada de telemetria, e nenhum dado financeiro real em testes, exemplos ou capturas de tela.
+Issues e PRs são bem-vindos; leia o [CONTRIBUTING.md](CONTRIBUTING.md). Mantenha o foco em privacidade: nada de telemetria, e nenhum dado financeiro real em testes, exemplos ou capturas de tela.
 
 ## Licença
 
