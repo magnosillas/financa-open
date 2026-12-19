@@ -36,3 +36,23 @@ export function paceWarning(spent: number, limit: number, elapsed: number): { us
   if (used > 0.8 || used < 0.4 || used - elapsed < 0.25) return null;
   return { used, projected: spent / elapsed };
 }
+
+/**
+ * Total do orçamento contra as entradas do mês.
+ * Só limites de categoria entram na soma: o limite de cartão pega as mesmas compras e contaria em dobro.
+ * `entradas` = o que já caiu no mês + o que ainda é esperado (salário recorrente). "comprometido" é a parte das entradas
+ * reservada em limites; "sobra" é o que não tem limite (negativo quando os limites passam das entradas).
+ */
+export function budgetTotals(usage: Usage[], received: number, expected = 0) {
+  const cats = usage.filter((u) => u.kind === "category");
+  const limits = cats.reduce((x, u) => x + u.limit, 0);
+  const spent = cats.reduce((x, u) => x + u.spent, 0);
+  const income = received + expected;
+  return {
+    limits, spent, received, expected, income,
+    committed: income > 0 ? limits / income : null,
+    free: income - limits,
+    over: limits > income,
+    spentOfLimits: limits > 0 ? spent / limits : null,
+  };
+}
