@@ -14,6 +14,7 @@ import { ALONE, checkPeople, isSplit, ownersIn, ownersOut, withOwners, type Peop
 import type { RecurringMarks } from "./recurring";
 import type { Budgets } from "./budgets";
 import type { Goal } from "./goals";
+import type { InvestGroupRules } from "./portfolio";
 import type { Cards, Snapshot } from "./types";
 
 export async function readSnapshot(): Promise<Snapshot | null> {
@@ -46,6 +47,9 @@ const inReais = (s: Snapshot) => {
 
 export const readWords = () => readJson<Words>("keywords.json", defaultWords);
 export const writeWords = (w: Words) => writeJson("keywords.json", w);
+
+/** Exceções de como agrupar as aplicações (ver portfolio.ts). */
+export const readInvestGroups = () => readJson<InvestGroupRules>("investment-groups.json", { rules: [], overrides: {} });
 
 /** Extratos importados. Ficam à parte do snapshot: a sincronização não mexe neles e nada é gravado por cima do banco. */
 export const readStatements = () => readJson<Statement[]>("ofx.json", []);
