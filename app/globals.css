@@ -374,3 +374,22 @@ button.icon, .ai-id button.icon, .monthbar button.icon { width: 44px; height: 44
 @media (pointer: coarse) {
   .chip, .back, .menu-pop a, .scope button, .radio { min-height: 44px; }
 }
+
+/* Investimentos: um cartão por banco, grupos recolhidos */
+.inv-bank { margin-bottom: var(--s5); }
+.inv-bank .card-head { padding: 4px 4px var(--s2); }
+.inv-row > .inv-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.inv-row { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); width: 100%; min-height: 44px; padding: 6px var(--s3); }
+.inv-toggle { display: flex; align-items: center; gap: var(--s2); width: 100%; min-height: 44px; padding: 6px var(--s3); border: 0; border-radius: var(--r-control); background: none; color: var(--text); font-weight: 500; text-align: left; }
+.inv-toggle:hover { background: var(--panel2); }
+.inv-toggle .inv-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.inv-toggle .inv-main small, .inv-row small { color: var(--muted); font-weight: 400; }
+.inv-chev { flex: none; transition: transform .16s var(--ease-out); }
+.inv-toggle[aria-expanded="true"] .inv-chev { transform: rotate(90deg); }
+.inv-group + .inv-group, .inv-row + .inv-group, .inv-group + .inv-row, .inv-row + .inv-row { border-top: 1px solid var(--line); }
+.inv-lines { padding: 0 var(--s3) var(--s2) 42px; }
+.inv-line { display: flex; justify-content: space-between; gap: var(--s3); padding: 6px 0; font-size: var(--fs-s); }
+.inv-line + .inv-line { border-top: 1px solid var(--line); }
+.inv-share { height: 4px; border-radius: 99px; background: var(--panel2); overflow: hidden; margin-top: 4px; }
+.inv-share > div { height: 100%; background: var(--accent); }
+@media (prefers-reduced-motion: reduce) { .inv-chev { transition: none; } }

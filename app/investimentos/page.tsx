@@ -1,5 +1,7 @@
-import { readSnapshot } from "@/lib/store";
-import { overview, savingsBoxes } from "@/lib/analytics";
+import { readInvestGroups, readSnapshot } from "@/lib/store";
+import { portfolio } from "@/lib/portfolio";
+import Expand from "@/components/Expand";
+import { overview } from "@/lib/analytics";
 import { privacy } from "@/lib/privacy";
 import Empty from "@/components/Empty";
 
@@ -22,9 +24,7 @@ export default async function Investimentos() {
   if (!s) return <Empty />;
 
   const { brl, text } = await privacy();
-  const boxes = savingsBoxes(s);
-  const groups = new Map<string, typeof s.investments>();
-  for (const i of s.investments) groups.set(i.type, [...(groups.get(i.type) ?? []), i]);
+  const cards = portfolio(s, await readInvestGroups());
   const { invested: total, loanDebt: loanTotal } = overview(s);
 
   return (
@@ -32,37 +32,45 @@ export default async function Investimentos() {
       <h1>Investimentos e dívidas</h1>
 
       <h2>Investimentos: {brl(total)}</h2>
-      <div className="card" style={{ padding: 6, marginBottom: 28 }}>
-        <table className="stack">
-          <thead>
-            <tr><th>Nome</th><th>Tipo</th><th>Vencimento</th><th className="num">Rendimento</th><th className="num">Saldo</th></tr>
-          </thead>
-          <tbody>
-            {boxes.map((b) => (
-              <tr key={b.id}>
-                <td>{text(b.name)}</td>
-                <td data-label="Tipo">Cofrinho no {b.bank}</td>
-                <td data-label="Vencimento" className="muted">não tem</td>
-                <td data-label="Rendimento" className="num muted">não informado</td>
-                <td data-label="Saldo" className="num money">{brl(b.amount)}</td>
-              </tr>
-            ))}
-            {[...groups.entries()].flatMap(([type, list]) =>
-              list
-                .sort((a, b) => (b.balance ?? 0) - (a.balance ?? 0))
-                .map((i) => (
-                  <tr key={i.id}>
-                    <td>{text(i.name)}</td>
-                    <td data-label="Tipo">{TYPE[type] ?? type}{i.subtype ? `, ${i.subtype.replaceAll("_", " ").toLowerCase()}` : ""}</td>
-                    <td data-label="Vencimento">{d((i as { dueDate?: unknown }).dueDate)}</td>
-                    <td data-label="Rendimento" className={`num money ${(i.amountProfit ?? 0) >= 0 ? "pos" : "neg"}`}>{i.amountProfit != null ? brl(i.amountProfit) : "—"}</td>
-                    <td data-label="Saldo" className="num money">{brl(i.balance ?? 0)}</td>
-                  </tr>
-                )),
-            )}
-          </tbody>
-        </table>
-      </div>
+      {cards.map((c) => (
+        <section key={c.bank} className="card inv-bank" style={{ padding: 6 }} aria-label={c.bank}>
+          <div className="card-head">
+            <h3>{c.bank}</h3>
+            <span className="money">{brl(c.total)}</span>
+          </div>
+          {c.groups.map((g) => {
+            const share = c.total > 0 ? Math.round((g.total / c.total) * 100) : 0;
+            const kind = g.kind === "box" ? "Cofrinho" : (TYPE[g.type] ?? g.type);
+            const sub = g.kind === "box" ? `${share}% do ${c.bank}` : `${kind} · ${g.lines.length} ${g.lines.length === 1 ? "aplicação" : "aplicações"}`;
+            const head = (
+              <>
+                <span className="inv-main">
+                  <span>{text(g.name)}</span>
+                  <small>{sub}</small>
+                  {g.kind === "box" && <span className="inv-share" aria-hidden><div style={{ width: `${share}%` }} /></span>}
+                </span>
+                {g.profit != null && <span className={`money ${g.profit >= 0 ? "pos" : "neg"}`}><small>rende </small>{brl(g.profit)}</span>}
+                <span className="money">{brl(g.total)}</span>
+              </>
+            );
+            return g.lines.length > 1 ? (
+              <Expand key={g.key} label={g.name} head={head}>
+                {g.lines.map((l) => (
+                  <div key={l.id} className="inv-line">
+                    <span>{l.date ? d(l.date) : "—"} <span className="muted">{text(l.name)}</span></span>
+                    <span className="money">
+                      {l.profit != null && <span className={`${l.profit >= 0 ? "pos" : "neg"}`}>{brl(l.profit)} </span>}
+                      {brl(l.balance)}
+                    </span>
+                  </div>
+                ))}
+              </Expand>
+            ) : (
+              <div key={g.key} className="inv-row">{head}</div>
+            );
+          })}
+        </section>
+      ))}
 
       <h2>Empréstimos e financiamentos: {brl(loanTotal)} em aberto</h2>
       <div className="card" style={{ padding: 6 }}>
