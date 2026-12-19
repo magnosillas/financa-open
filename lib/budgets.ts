@@ -56,3 +56,12 @@ export function budgetTotals(usage: Usage[], received: number, expected = 0) {
     spentOfLimits: limits > 0 ? spent / limits : null,
   };
 }
+
+/** Gasto total do mês (mesma conta da Home) contra o total orçado e contra as entradas. Null quando não há base para dividir. */
+export function spentShare(spent: number, limits: number, income: number) {
+  return {
+    ofLimits: limits > 0 ? spent / limits : null,
+    ofIncome: income > 0 ? spent / income : null,
+    left: income - spent,
+  };
+}

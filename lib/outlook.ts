@@ -1,4 +1,4 @@
-import { addMonths, byCategory, cardIds, countedTx, isExpense, isFuture, isIncome, monthKey, today } from "./analytics";
+import { addMonths, byCategory, cardIds, countedTx, isExpense, isFuture, isIncome, monthKey, monthly, today } from "./analytics";
 import { agenda } from "./agenda";
 import { groupId } from "./categories";
 import { addDays, isInstallment, plusMonths, recurring } from "./recurring";
@@ -113,4 +113,20 @@ export function categoryOutlook(view: Snapshot, budgets: Budgets, now = today())
       return { id, limit, spent, projected, over: projected > limit, gap: limit - projected };
     })
     .sort((a, b) => b.projected / b.limit - a.projected / a.limit);
+}
+
+/**
+ * Entradas de um mês, pela mesma conta da Home e de Transações (`monthly` → `totals`): `received`.
+ * Para o mês atual soma `expected`: recorrentes que ainda faltam cair. Uma recorrente não vale se o mês já tem
+ * entrada de valor parecido (70% a 143%), mesmo com outra descrição, para não contar o salário duas vezes.
+ */
+export function monthIncome(view: Snapshot, month: string, now = today()) {
+  const received = monthly(view, 1000, month).find((m) => m.month === month)?.income ?? 0;
+  if (month !== now.slice(0, 7)) return { received, expected: 0, total: received };
+  const cards = cardIds(view);
+  const got = countedTx(view).filter((t) => monthKey(t.date) === month && isIncome(t, cards)).map((t) => Math.abs(t.amount));
+  const expected = recurringIncome(view, now)
+    .filter((i) => i.expected && !got.some((g) => g / i.amount >= 0.7 && g / i.amount <= 1.43))
+    .reduce((x, i) => x + i.amount, 0);
+  return { received, expected, total: received + expected };
 }
