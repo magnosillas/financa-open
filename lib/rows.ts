@@ -45,7 +45,7 @@ export async function makeRows({ s, cards }: Loaded, txs: Transaction[]): Promis
       noCard,
       account: p.account(s, s.accounts.find((a) => a.id === t.accountId)),
       installment: cc?.totalInstallments && cc.totalInstallments > 1 ? `${cc.installmentNumber}/${cc.totalInstallments}` : "",
-      tags: [t.ownerOpen && t.type === "DEBIT" && "dono a definir", t.status === "PENDING" && "pendente", isRefund(t, credit) && "estorno"].filter((x): x is string => !!x),
+      tags: [t.ownerOpen && t.type === "DEBIT" && "dono a definir", t.status === "PENDING" && "pendente", isRefund(t, credit) && "estorno", t.unpairedWhy && "entrada sem par"].filter((x): x is string => !!x),
       amount: `${t.type === "CREDIT" ? "+" : "−"}${p.brl(Math.abs(t.amount))}`,
       credit: t.type === "CREDIT",
       internal: isInternal(t),

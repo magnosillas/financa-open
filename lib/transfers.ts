@@ -1,8 +1,16 @@
 import type { Snapshot, Transaction } from "./types";
 import { isInternal } from "./categories";
 
-/** Extras do usuário (data/own.json): nomes/trechos de contas dele que não estão conectadas, ex.: "Maria Silva" ou "chave pix 1234". */
-export type Own = { match: string[] };
+/**
+ * Extras do usuário (data/own.json).
+ * match: nomes/trechos de contas dele que não estão conectadas, ex.: "Maria Silva" ou "chave pix 1234"; sempre internos.
+ * external: trechos que sempre contam como entrada de fora, mesmo com saída correspondente.
+ * pairDays: janela, em dias, para achar a saída correspondente (padrão 3).
+ */
+export type Own = { match: string[]; external?: string[]; pairDays?: number };
+
+/** Entrada que o banco chama de transferência/pagamento entre contas suas: só vale como interna se a saída existir em outra conta conectada. */
+const TRANSFER_IN = /same person transfer|transfer - internal|transfer[eê]ncia interna|pagamento recebido/i;
 
 const abs = (t: Transaction) => Math.abs(t.amount);
 const day = (t: Transaction) => Date.parse(String(t.date).slice(0, 10));
@@ -49,5 +57,29 @@ export function markTransfers(s: Snapshot, own: Own = { match: [] }): void {
     used.add(c);
     mark(d, "o mesmo valor entrou em outra conta sua");
     if (!isInternal(c) && c.bankCategory === undefined) mark(c, "o mesmo valor saiu de outra conta sua");
+  }
+
+  // Entrada "entre contas" sem a saída em nenhuma conta conectada: veio de uma conta que o app não vê, então é entrada de fora.
+  // Quando essa outra conta for conectada, a saída passa a existir e a entrada volta a ser interna, sem contar duas vezes.
+  const bank = new Set(s.accounts.filter((a) => a.type !== "CREDIT").map((a) => a.id));
+  const ext = (own.external ?? []).map(plain).filter(Boolean);
+  const span = (own.pairDays ?? 3) * 864e5;
+  const debits = s.transactions.filter((t) => t.type === "DEBIT" && !t.creditCardMetadata);
+  for (const c of credits) {
+    if (!bank.has(c.accountId) || c.bankCategory !== undefined || c.internalWhy || c.operationType === "PAGAMENTO_FATURA") continue;
+    if (!TRANSFER_IN.test(`${c.category ?? ""} ${c.description ?? ""}`) || !isInternal(c)) continue;
+    const text = plain(`${c.description ?? ""} ${c.paymentData?.payer?.name ?? ""}`);
+    const forced = ext.some((n) => text.includes(n));
+    if (needles.some((n) => text.includes(n)) || (used.has(c) && !forced)) continue;
+    const pair = forced ? undefined : debits
+      .filter((d) => !used.has(d) && d.accountId !== c.accountId && abs(d) === abs(c) && Math.abs(day(d) - day(c)) <= span)
+      .sort((x, y) => Math.abs(day(x) - day(c)) - Math.abs(day(y) - day(c)))[0];
+    if (pair) {
+      used.add(pair);
+      if (free(pair)) mark(pair, "o mesmo valor entrou em outra conta sua");
+      mark(c, "o mesmo valor saiu de outra conta sua");
+    } else {
+      c.unpairedWhy = forced ? "entrada de fora (lista em Regras)" : "contada como entrada: não há saída igual em outra conta conectada";
+    }
   }
 }
