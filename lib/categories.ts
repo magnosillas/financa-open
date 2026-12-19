@@ -113,6 +113,9 @@ export function isInternal(t: Transaction): boolean {
   return fromCategory(t.category) === "interno" || INTERNAL_RE.test(t.description ?? "");
 }
 
+/** O usuário escolheu Renda para o lançamento: vale mais que as regras automáticas de fatura e estorno. */
+export const isChosenIncome = (t: Transaction): boolean => t.bankCategory !== undefined && !t.learned && fromCategory(t.category) === "renda";
+
 export const isVague = (t: Transaction) => !t.category || VAGUE.has(t.category);
 
 /**
