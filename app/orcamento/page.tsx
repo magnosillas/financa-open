@@ -4,9 +4,9 @@ import EditLimit from "@/components/EditLimit";
 import Empty from "@/components/Empty";
 import Money from "@/components/Money";
 import { ActionForm } from "@/components/Toaster";
-import { cardIds, cardNumber, countedTx, isIncome, ME, monthKey, monthLabel, parseMonth, today } from "@/lib/analytics";
+import { cardNumber, ME, monthLabel, parseMonth } from "@/lib/analytics";
 import { budgetTotals, budgetUsage } from "@/lib/budgets";
-import { recurringIncome } from "@/lib/outlook";
+import { monthIncome } from "@/lib/outlook";
 import { privacy } from "@/lib/privacy";
 import { readBudgets } from "@/lib/store";
 import { loadView } from "@/lib/view";
@@ -21,10 +21,7 @@ export default async function Orcamento({ searchParams }: { searchParams: Promis
   const month = parseMonth((await searchParams).mes);
   const { hidden, card, brl } = await privacy();
   const usage = budgetUsage(view, await readBudgets(), month);
-  const cards_ = cardIds(view);
-  const received = countedTx(view).filter((t) => monthKey(t.date) === month && isIncome(t, cards_)).reduce((x, t) => x + t.amount, 0);
-  // Salário recorrente que ainda não caiu só existe para o mês atual.
-  const expected = month === today().slice(0, 7) ? recurringIncome(view).filter((i) => i.expected).reduce((x, i) => x + i.amount, 0) : 0;
+  const { received, expected } = monthIncome(view, month);
   const total = budgetTotals(usage, received, expected);
   const cardNos = [...new Set(s.transactions.map(cardNumber).filter((n) => n != null))].sort();
 
