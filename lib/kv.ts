@@ -27,6 +27,27 @@ async function scope(): Promise<string> {
 // shortcut: tabela criada no primeiro uso, sem migrations; criar uma pasta de migrations se o esquema crescer.
 let ready: Promise<unknown> | null = null;
 const table = () => (ready ??= init());
+/**
+ * Leitura não espera o init(): ele só cria a tabela (que já existe) e faz migrações de uma vez só, mas varre a tabela
+ * inteira e custava ~1 s no primeiro acesso de cada instância fria. Começa em segundo plano; só quando a tabela ainda
+ * não existe (erro 42P01) a leitura espera por ele e tenta de novo. O tenant "default" (legado) ainda espera, porque o init
+ * é quem o move para o administrador.
+ */
+const warm = async (t: string) => {
+  if (t === "default") return table();
+  table().catch(() => {});
+};
+const noTable = (e: unknown) => (e as { code?: string })?.code === "42P01" || /relation "kv" does not exist/i.test(String((e as Error)?.message));
+async function read<T>(t: string, q: () => Promise<T>): Promise<T> {
+  await warm(t);
+  try {
+    return await q();
+  } catch (e) {
+    if (!noTable(e)) throw e;
+    await table();
+    return q();
+  }
+}
 async function init() {
   await sql!`create table if not exists kv (tenant text not null default 'default', key text not null, value text not null, updated_at timestamptz not null default now(), primary key (tenant, key))`;
   // Os dados de antes dos tenants ("default") passam para o primeiro administrador (ADMIN_EMAILS), uma vez e só se ele ainda não tiver dados.
@@ -61,8 +82,7 @@ const no = new Map<string, number>();
 async function hasVault(t: string): Promise<boolean> {
   if (yes.has(t)) return true;
   if (Date.now() - (no.get(t) ?? 0) < 3000) return false;
-  await table();
-  const found = (await sql!`select 1 from kv where tenant = ${t} and key = ${VAULT_KEY}`).length > 0;
+  const found = (await read(t, () => sql!`select 1 from kv where tenant = ${t} and key = ${VAULT_KEY}`)).length > 0;
   if (found) yes.add(t);
   else no.set(t, Date.now());
   return found;
@@ -125,9 +145,8 @@ export async function kvPrefetch(keys: string[]): Promise<void> {
   if (!need.length) return;
   const q = (async () => {
     const t0 = Date.now();
-    await table();
     m.queries++;
-    const rows = await sql`select key, value from kv where tenant = ${t} and key = any(${need})`;
+    const rows = await read(t, () => sql`select key, value from kv where tenant = ${t} and key = any(${need})`);
     m.ms += Date.now() - t0;
     return new Map(rows.map((r) => [r.key as string, r.value as string]));
   })();
@@ -146,9 +165,8 @@ export async function kvGet(key: string): Promise<string | null> {
       if (!raw) {
         raw = (async () => {
           const t0 = Date.now();
-          await table();
           m.queries++;
-          const r = await sql`select value from kv where tenant = ${t} and key = ${key}`;
+          const r = await read(t, () => sql`select value from kv where tenant = ${t} and key = ${key}`);
           m.ms += Date.now() - t0;
           return (r[0]?.value as string | undefined) ?? null;
         })();
