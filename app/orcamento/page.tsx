@@ -4,8 +4,8 @@ import EditLimit from "@/components/EditLimit";
 import Empty from "@/components/Empty";
 import Money from "@/components/Money";
 import { ActionForm } from "@/components/Toaster";
-import { cardNumber, ME, monthLabel, parseMonth } from "@/lib/analytics";
-import { budgetTotals, budgetUsage } from "@/lib/budgets";
+import { cardNumber, ME, monthLabel, monthly, parseMonth } from "@/lib/analytics";
+import { budgetTotals, budgetUsage, spentShare } from "@/lib/budgets";
 import { monthIncome } from "@/lib/outlook";
 import { privacy } from "@/lib/privacy";
 import { readBudgets } from "@/lib/store";
@@ -23,6 +23,9 @@ export default async function Orcamento({ searchParams }: { searchParams: Promis
   const usage = budgetUsage(view, await readBudgets(), month);
   const { received, expected } = monthIncome(view, month);
   const total = budgetTotals(usage, received, expected);
+  // Gasto do mês pela mesma conta da Home: estornos abatidos, cofrinhos e transferências internas fora.
+  const spentAll = monthly(view, 1000, month).find((m) => m.month === month)?.expense ?? 0;
+  const share = spentShare(spentAll, total.limits, total.income);
   const cardNos = [...new Set(s.transactions.map(cardNumber).filter((n) => n != null))].sort();
 
   return (
@@ -43,9 +46,10 @@ export default async function Orcamento({ searchParams }: { searchParams: Promis
             <b>Total do orçamento</b>
             {total.over ? <span className="pill bad">Limites passam das entradas</span> : <span className="pill ok">Dentro das entradas</span>}
           </div>
-          <div className="grid g2" style={{ margin: "8px 0" }}>
+          <div className="grid" style={{ margin: "8px 0", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))" }}>
             <div className="stat"><small className="muted">Soma dos limites</small><div className="value"><Money>{brl(total.limits)}</Money></div></div>
             <div className="stat"><small className="muted">Entradas do mês</small><div className="value"><Money>{brl(total.income)}</Money></div></div>
+            <div className="stat"><small className="muted">Já gasto no mês</small><div className="value"><Money>{brl(spentAll)}</Money></div></div>
           </div>
           {total.committed != null && (
             <>
@@ -57,8 +61,10 @@ export default async function Orcamento({ searchParams }: { searchParams: Promis
             </>
           )}
           <p className="muted" style={{ margin: "8px 0 0" }}>
-            Gasto até agora: <Money>{brl(total.spent)}</Money> de <Money>{brl(total.limits)}</Money> orçados
-            {total.spentOfLimits != null && ` (${(total.spentOfLimits * 100).toFixed(0)}%)`}.
+            Já gasto: <Money>{brl(spentAll)}</Money>
+            {share.ofLimits != null && ` (${(share.ofLimits * 100).toFixed(0)}% do orçado)`}
+            {share.ofIncome != null && ` e ${(share.ofIncome * 100).toFixed(0)}% das entradas`}.{" "}
+            {share.left >= 0 ? <>Das entradas, sobram <Money>{brl(share.left)}</Money>.</> : <>Gasto passa das entradas em <Money>{brl(-share.left)}</Money>.</>}
             {total.expected > 0 && <> Entradas incluem <Money>{brl(total.expected)}</Money> ainda esperados este mês.</>}
             {total.income === 0 && " Sem entradas registradas neste mês."}
           </p>
