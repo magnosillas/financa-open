@@ -46,6 +46,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const t0 = Date.now();
   // Dados com senha própria: sem a chave nada abre, então só a tela de senha aparece.
   const vault = await vaultStatus();
+  const t1 = Date.now();
   if (vault === "setup" || vault === "locked") {
     if ((await headers()).get("x-pathname") !== "/protecao") redirect("/protecao");
     return (
@@ -56,6 +57,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     );
   }
   const loaded = await loadView();
+  const t2 = Date.now();
   const snap = loaded?.s;
   const { hidden } = await privacy();
   const jar = await cookies();
@@ -63,8 +65,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const mini = jar.get("nav")?.value === "mini";
   const current = monthKey(today());
   const alerts = loaded ? (await loadAlerts(loaded, current)).open.length : 0;
+  const t3 = Date.now();
   // Medida de desempenho: aparece nos logs da Vercel (busque por "perf:").
-  console.log(`perf: layout dados=${Date.now() - t0}ms consultas=${queryCount()} banco=${queryMs()}ms transacoes=${snap?.transactions.length ?? 0}`);
+  console.log(`perf: layout dados=${Date.now() - t0}ms consultas=${queryCount()} banco=${queryMs()}ms cofre=${t1 - t0}ms leitura=${t2 - t1}ms avisos=${t3 - t2}ms transacoes=${snap?.transactions.length ?? 0}`);
   const keys = snap
     ? [
         current,
