@@ -9,6 +9,9 @@ import { isInternal } from "./categories";
  */
 export type Own = { match: string[]; external?: string[]; pairDays?: number };
 
+/** Cofrinho, reserva, resgate e aplicação só movem dinheiro dentro do banco: nunca viram entrada, com ou sem par. */
+const RESERVE = /cofrinho|dinheiro (reservado|retirado)|reserva|resgate|aplica[cç][aã]o|investment|fixed income|mutual funds/i;
+
 /** Entrada que o banco chama de transferência/pagamento entre contas suas: só vale como interna se a saída existir em outra conta conectada. */
 const TRANSFER_IN = /same person transfer|transfer - internal|transfer[eê]ncia interna|pagamento recebido/i;
 
@@ -68,12 +71,13 @@ export function markTransfers(s: Snapshot, own: Own = { match: [] }): void {
   const debits = s.transactions.filter((t) => t.type === "DEBIT" && !t.creditCardMetadata);
   for (const c of credits) {
     if (!bank.has(c.accountId) || c.bankCategory !== undefined || c.internalWhy || c.operationType === "PAGAMENTO_FATURA") continue;
-    if (!TRANSFER_IN.test(`${c.category ?? ""} ${c.description ?? ""}`) || !isInternal(c)) continue;
+    const label = `${c.category ?? ""} ${c.description ?? ""}`;
+    if (!TRANSFER_IN.test(label) || RESERVE.test(label) || !isInternal(c)) continue;
     const text = plain(`${c.description ?? ""} ${c.paymentData?.payer?.name ?? ""}`);
     const forced = ext.some((n) => text.includes(n));
     if (needles.some((n) => text.includes(n)) || (used.has(c) && !forced)) continue;
     const pair = forced ? undefined : debits
-      .filter((d) => !used.has(d) && d.accountId !== c.accountId && abs(d) === abs(c) && Math.abs(day(d) - day(c)) <= span)
+      .filter((d) => !used.has(d) && abs(d) === abs(c) && Math.abs(day(d) - day(c)) <= span)
       .sort((x, y) => Math.abs(day(x) - day(c)) - Math.abs(day(y) - day(c)))[0];
     if (pair) {
       used.add(pair);
