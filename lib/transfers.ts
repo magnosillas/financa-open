@@ -59,6 +59,7 @@ export function markTransfers(s: Snapshot, own: Own = { match: [] }): void {
     if (!isInternal(c) && c.bankCategory === undefined) mark(c, "o mesmo valor saiu de outra conta sua");
   }
 
+  // Só conta corrente: crédito na conta de cartão é pagamento de fatura (a despesa já está nas compras), mesmo pago por outra pessoa.
   // Entrada "entre contas" sem a saída em nenhuma conta conectada: veio de uma conta que o app não vê, então é entrada de fora.
   // Quando essa outra conta for conectada, a saída passa a existir e a entrada volta a ser interna, sem contar duas vezes.
   const bank = new Set(s.accounts.filter((a) => a.type !== "CREDIT").map((a) => a.id));
