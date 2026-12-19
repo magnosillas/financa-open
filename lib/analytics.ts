@@ -1,5 +1,5 @@
 import banks from "./banks.json" with { type: "json" };
-import { groupInfo, groupId, isInternal } from "./categories";
+import { groupInfo, groupId, isChosenIncome, isInternal } from "./categories";
 import type { Account, Cards, Snapshot, Transaction } from "./types";
 
 // Tradução das categorias mais comuns da Pluggy (vêm em inglês).
@@ -161,10 +161,10 @@ export function cardIds(s: Snapshot): Set<string> {
 }
 /** Crédito no cartão que não é pagamento de fatura: estorno, abate dos gastos. */
 export function isRefund(t: Transaction, cards: Set<string>): boolean {
-  return t.type === "CREDIT" && cards.has(t.accountId) && !isInternal(t);
+  return t.type === "CREDIT" && cards.has(t.accountId) && !isInternal(t) && !isChosenIncome(t);
 }
 export function isIncome(t: Transaction, cards: Set<string>): boolean {
-  return t.type === "CREDIT" && !cards.has(t.accountId) && !isInternal(t);
+  return t.type === "CREDIT" && !isInternal(t) && (!cards.has(t.accountId) || isChosenIncome(t));
 }
 /**
  * Data de hoje (YYYY-MM-DD) no fuso do usuário. Na Vercel o servidor roda em UTC, e aí o dia virava às 21h no Brasil:
