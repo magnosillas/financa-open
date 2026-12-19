@@ -16,11 +16,12 @@ import type { RecurringMarks } from "./recurring";
  * owner: de quem é, quando não é o dono do cartão (ver owners.ts); ownerOpen: não deu para saber; ownerHint: palpite, só vale se o usuário confirmar.
  * group: categoria do app; ownerWhy e groupWhy: por que foi decidido assim; learned: categoria aprendida, não escolhida nela.
  * purchaseId, memo, inApp, ofx: vêm do extrato importado (ver ofx.ts); ofx: a Pluggy não tem esta.
+ * unpairedWhy: entrada que o banco chama de transferência entre contas, mas sem a saída correspondente; conta como entrada de fora.
  * Nada disso vai para o arquivo.
  */
 export type Transaction = PluggyTransaction & {
   bankCategory?: string | null; owner?: string; ownerWhy?: string; ownerOpen?: boolean; ownerHint?: { owner: string; why: string };
-  group?: string; groupWhy?: string; learned?: boolean; internalWhy?: string;
+  group?: string; groupWhy?: string; learned?: boolean; internalWhy?: string; unpairedWhy?: string;
   purchaseId?: string; memo?: string; inApp?: boolean; ofx?: boolean;
 };
 
