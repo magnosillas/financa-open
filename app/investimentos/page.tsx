@@ -1,5 +1,5 @@
-import { readSnapshot } from "@/lib/store";
-import { overview, savingsBoxes } from "@/lib/analytics";
+import { loadView } from "@/lib/view";
+import { investmentsByBank, overview } from "@/lib/analytics";
 import { privacy } from "@/lib/privacy";
 import Empty from "@/components/Empty";
 
@@ -18,13 +18,12 @@ const TYPE: Record<string, string> = {
 const d = (x: unknown) => (x ? new Date(String(x)).toLocaleDateString("pt-BR") : "—");
 
 export default async function Investimentos() {
-  const s = await readSnapshot();
-  if (!s) return <Empty />;
+  const loaded = await loadView();
+  if (!loaded) return <Empty />;
+  const { s } = loaded;
 
   const { brl, text } = await privacy();
-  const boxes = savingsBoxes(s);
-  const groups = new Map<string, typeof s.investments>();
-  for (const i of s.investments) groups.set(i.type, [...(groups.get(i.type) ?? []), i]);
+  const banks = investmentsByBank(s);
   const { invested: total, loanDebt: loanTotal } = overview(s);
 
   return (
@@ -32,36 +31,48 @@ export default async function Investimentos() {
       <h1>Investimentos e dívidas</h1>
 
       <h2>Investimentos: {brl(total)}</h2>
-      <div className="card" style={{ padding: 6, marginBottom: 28 }}>
-        <table className="stack">
-          <thead>
-            <tr><th>Nome</th><th>Tipo</th><th>Vencimento</th><th className="num">Rendimento</th><th className="num">Saldo</th></tr>
-          </thead>
-          <tbody>
-            {boxes.map((b) => (
-              <tr key={b.id}>
-                <td>{text(b.name)}</td>
-                <td data-label="Tipo">Cofrinho no {b.bank}</td>
-                <td data-label="Vencimento" className="muted">não tem</td>
-                <td data-label="Rendimento" className="num muted">não informado</td>
-                <td data-label="Saldo" className="num money">{brl(b.amount)}</td>
-              </tr>
-            ))}
-            {[...groups.entries()].flatMap(([type, list]) =>
-              list
-                .sort((a, b) => (b.balance ?? 0) - (a.balance ?? 0))
-                .map((i) => (
-                  <tr key={i.id}>
-                    <td>{text(i.name)}</td>
-                    <td data-label="Tipo">{TYPE[type] ?? type}{i.subtype ? `, ${i.subtype.replaceAll("_", " ").toLowerCase()}` : ""}</td>
-                    <td data-label="Vencimento">{d((i as { dueDate?: unknown }).dueDate)}</td>
-                    <td data-label="Rendimento" className={`num money ${(i.amountProfit ?? 0) >= 0 ? "pos" : "neg"}`}>{i.amountProfit != null ? brl(i.amountProfit) : "—"}</td>
-                    <td data-label="Saldo" className="num money">{brl(i.balance ?? 0)}</td>
+      <div className="invest">
+        {banks.map((b) => (
+          <section className="card" key={b.bank}>
+            <div className="card-head">
+              <h2 style={{ margin: 0 }}>{text(b.bank)}</h2>
+              <b className="money">{brl(b.total)}</b>
+            </div>
+            <table className="stack">
+              <tbody>
+                {b.boxes.map((x) => (
+                  <tr key={x.id}>
+                    <td>{text(x.name)}<br /><small className="muted">Cofrinho</small></td>
+                    <td data-label="Saldo" className="num money">{brl(x.amount)}</td>
                   </tr>
-                )),
-            )}
-          </tbody>
-        </table>
+                ))}
+              </tbody>
+            </table>
+            {b.types.map((g) => (
+              <details key={g.type} open={g.items.length === 1}>
+                <summary>
+                  <span>{TYPE[g.type] ?? g.type}{g.items.length > 1 ? <small className="muted"> · {g.items.length} aplicações</small> : null}</span>
+                  <span className="num money">{brl(g.total)}</span>
+                </summary>
+                <table className="stack">
+                  <thead>
+                    <tr><th>Nome</th><th>Vencimento</th><th className="num">Rendimento</th><th className="num">Saldo</th></tr>
+                  </thead>
+                  <tbody>
+                    {[...g.items].sort((x, y) => (y.balance ?? 0) - (x.balance ?? 0)).map((i) => (
+                      <tr key={i.id}>
+                        <td>{text(i.name)}{i.subtype ? <><br /><small className="muted">{i.subtype.replaceAll("_", " ").toLowerCase()}</small></> : null}</td>
+                        <td data-label="Vencimento">{d((i as { dueDate?: unknown }).dueDate)}</td>
+                        <td data-label="Rendimento" className={`num money ${(i.amountProfit ?? 0) >= 0 ? "pos" : "neg"}`}>{i.amountProfit != null ? brl(i.amountProfit) : "—"}</td>
+                        <td data-label="Saldo" className="num money">{brl(i.balance ?? 0)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </details>
+            ))}
+          </section>
+        ))}
       </div>
 
       <h2>Empréstimos e financiamentos: {brl(loanTotal)} em aberto</h2>

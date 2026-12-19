@@ -289,6 +289,37 @@ export function savingsBoxes(s: Snapshot) {
   );
 }
 
+/**
+ * Investimentos e cofrinhos juntos por instituição, do maior para o menor saldo. Dentro de cada banco, as aplicações
+ * saem agrupadas por tipo (10 linhas de renda fixa viram um grupo só). Investimento sem conta conhecida vai em "Outros".
+ */
+export function investmentsByBank(s: Snapshot) {
+  const banks = new Map<string, { bank: string; total: number; boxes: ReturnType<typeof savingsBoxes>; types: Map<string, { type: string; total: number; profit: number; items: Snapshot["investments"] }> }>();
+  const entry = (bank: string) => {
+    let e = banks.get(bank);
+    if (!e) banks.set(bank, (e = { bank, total: 0, boxes: [], types: new Map() }));
+    return e;
+  };
+  for (const b of savingsBoxes(s)) {
+    const e = entry(b.bank);
+    e.boxes.push(b);
+    e.total += b.amount;
+  }
+  for (const i of s.investments) {
+    const account = s.accounts.find((a) => a.itemId === i.itemId);
+    const e = entry(account ? institution(s, account) : "Outros");
+    const g = e.types.get(i.type) ?? { type: i.type, total: 0, profit: 0, items: [] };
+    g.items.push(i);
+    g.total += i.balance ?? 0;
+    g.profit += i.amountProfit ?? 0;
+    e.types.set(i.type, g);
+    e.total += i.balance ?? 0;
+  }
+  return [...banks.values()]
+    .map((e) => ({ ...e, types: [...e.types.values()].sort((a, b) => b.total - a.total) }))
+    .sort((a, b) => b.total - a.total);
+}
+
 export function overview(s: Snapshot) {
   const bank = s.accounts.filter((a) => a.type === "BANK");
   const cards = s.accounts.filter((a) => a.type === "CREDIT");

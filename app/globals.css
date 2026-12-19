@@ -374,3 +374,7 @@ button.icon, .ai-id button.icon, .monthbar button.icon { width: 44px; height: 44
 @media (pointer: coarse) {
   .chip, .back, .menu-pop a, .scope button, .radio { min-height: 44px; }
 }
+
+.invest { display: grid; gap: var(--s4); margin-bottom: 28px; }
+.invest details { border-top: 1px solid var(--line); margin-top: var(--s3); padding-top: var(--s3); }
+.invest summary { display: flex; justify-content: space-between; gap: var(--s4); cursor: pointer; font-weight: 600; }
