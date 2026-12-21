@@ -79,7 +79,7 @@ export function assignOwners(s: Pick<Snapshot, "accounts" | "transactions">, { o
   // 3. Estorno e IOF sem código da compra: procura a compra.
   for (const t of byDate) {
     if (!open(t)) continue;
-    const from = isRefund(t, credit) ? refunded(t, buys, series) : iofName(t) !== null ? taxed(t, buys) : undefined;
+    const from = isRefund(t, credit) ? (early(t) ? anticipated(t, series) : refunded(t, buys, series)) : iofName(t) !== null ? taxed(t, buys) : undefined;
     if (!from) continue;
     if (t.creditCardMetadata && from.creditCardMetadata) t.creditCardMetadata.cardNumber = from.creditCardMetadata.cardNumber;
     if (from.owner) t.owner = from.owner;
@@ -107,6 +107,15 @@ function taxed(t: Transaction, buys: Transaction[]): Transaction | undefined {
   const at = Date.parse(String(t.date));
   return only(buys.filter((x) => x.accountId === t.accountId && x !== t && iofName(x) === null && Math.abs(Date.parse(String(x.date)) - at) <= 3 * DAY &&
     (name ? x.description.toLowerCase().includes(name) : x.currencyCode !== "BRL")));
+}
+
+/** Crédito de desconto por pagar parcelas antes do prazo ("Desconto Antecipação"). */
+const early = (t: Transaction) => /antecipa/i.test(t.description ?? "");
+
+/** A compra parcelada cujas parcelas foram antecipadas: tem parcela lançada em até 3 dias do desconto, e só vale sem dúvida de cartão e dono. */
+function anticipated(t: Transaction, series: Transaction[]): Transaction | undefined {
+  const at = Date.parse(String(t.date));
+  return only(series.filter((x) => x.accountId === t.accountId && Math.abs(Date.parse(String(x.date)) - at) <= 3 * DAY));
 }
 
 /** A compra estornada, só quando não há dúvida de qual cartão e dono são. */
