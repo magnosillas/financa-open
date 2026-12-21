@@ -17,7 +17,10 @@ export const sameSeries = (a: Transaction, b: Transaction) =>
 const looksSame = (a: Transaction, b: Transaction) =>
   key(a) === key(b) &&
   near(a.amount, b.amount, 0.05) && // a primeira parcela leva os centavos que sobram
-  (startMonth(a) === startMonth(b) || (!!a.creditCardMetadata!.purchaseDate && String(a.creditCardMetadata!.purchaseDate) === String(b.creditCardMetadata!.purchaseDate)));
+  (startMonth(a) === startMonth(b) || (!!a.creditCardMetadata!.purchaseDate && String(a.creditCardMetadata!.purchaseDate) === String(b.creditCardMetadata!.purchaseDate)) || anticipated(a, b));
+/** Parcelas antecipadas caem todas no mesmo dia, com números diferentes, então o mês de início não serve: parcelas diferentes quase na mesma data são da mesma compra. */
+const anticipated = (a: Transaction, b: Transaction) =>
+  a.creditCardMetadata!.installmentNumber !== b.creditCardMetadata!.installmentNumber && Math.abs(Date.parse(String(a.date)) - Date.parse(String(b.date))) <= 2 * 864e5;
 
 /** Junta o que é da mesma compra: pelo código do banco (compra, parcelas, IOF e estorno) ou pela sequência das parcelas. */
 export function linkPurchases(txs: Transaction[]): Map<Transaction, Transaction[]> {
