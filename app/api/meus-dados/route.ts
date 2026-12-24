@@ -1,6 +1,9 @@
+import { revalidatePath } from "next/cache";
 import { me } from "@/lib/accounts";
 import { Locked } from "@/lib/dk";
-import { kvExport } from "@/lib/kv";
+import { kvExport, kvRequest } from "@/lib/kv";
+import { unzipBackup } from "@/lib/backup";
+import { restore } from "@/lib/restore";
 
 export const dynamic = "force-dynamic";
 
@@ -14,5 +17,20 @@ export async function GET() {
   } catch (e) {
     if (e instanceof Locked) return new Response(e.message, { status: 423 });
     throw e;
+  }
+}
+
+/** Restaura uma cópia feita pelo GET acima. O corpo é o arquivo compactado (gzip); o tipo próprio impede envio por formulário de outro site. */
+export async function POST(req: Request) {
+  const who = await me();
+  if (!who.allowed) return new Response("Sem acesso.", { status: 403 });
+  if (req.headers.get("content-type") !== "application/gzip" || !["same-origin", null].includes(req.headers.get("sec-fetch-site"))) return new Response("Pedido inválido.", { status: 400 });
+  try {
+    const raw = unzipBackup(Buffer.from(await req.arrayBuffer()));
+    await kvRequest(() => restore(raw));
+    revalidatePath("/", "layout");
+    return new Response(null, { status: 204 });
+  } catch (e) {
+    return new Response((e as Error).message, { status: e instanceof Locked ? 423 : 400 });
   }
 }

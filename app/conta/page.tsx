@@ -2,16 +2,18 @@ import { me, readUsers } from "@/lib/accounts";
 import { credentials, listItems } from "@/lib/pluggy";
 import ConnectBank from "@/components/ConnectBank";
 import { kvUpdatedAt } from "@/lib/kv";
+import { UNDO_KEY } from "@/lib/restore";
 import { SYNC_KEY } from "@/lib/shell";
 import { withTenant } from "@/lib/tenant";
 import InstallHint from "@/components/InstallHint";
+import RestoreData from "@/components/RestoreData";
 import PushToggle from "@/components/PushToggle";
 import { vapidPublicKey } from "@/lib/push";
 import { ActionForm } from "@/components/Toaster";
 import { myWidgetToken } from "@/lib/widget";
 import { dataKeyForDevice, vaultStatus } from "@/lib/vault";
 import { headers } from "next/headers";
-import { addItemById, createWidgetToken, dropWidgetToken, dropItem, dropUser, eraseMyData, eraseOtherUser, inviteUser, toggleAdmin, removePluggy, savePluggy, testMail } from "./actions";
+import { addItemById, createWidgetToken, dropWidgetToken, dropItem, dropUser, eraseMyData, eraseOtherUser, forgetMyUndo, inviteUser, toggleAdmin, removePluggy, savePluggy, testMail, undoMyRestore } from "./actions";
 
 export const dynamic = "force-dynamic";
 
@@ -24,6 +26,7 @@ export default async function Conta() {
   const vault = await vaultStatus();
   const key = vault === "open" ? await dataKeyForDevice() : null;
   const banks = await listItems().catch(() => []);
+  const undo = await kvUpdatedAt(UNDO_KEY).catch(() => null);
   const users = who.admin ? await readUsers() : [];
   // Só o estado da sincronização (quando e quanto), nunca o conteúdo dos dados de ninguém.
   const status = new Map(await Promise.all(users.map(async (u) => {
@@ -114,6 +117,20 @@ export default async function Conta() {
           <h2>Meus dados</h2>
           <p className="muted">Baixe uma cópia de tudo o que o app guarda sobre você (transações, regras, metas, conversas). As credenciais da Pluggy e o token do widget não entram. Se você usa senha de proteção, destrave antes.</p>
           <p><a className="btn" href="/api/meus-dados" download>Exportar meus dados (JSON)</a></p>
+          <details>
+            <summary>Restaurar uma cópia</summary>
+            <RestoreData />
+          </details>
+          {undo && (
+            <details>
+              <summary>Desfazer a restauração de {undo.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" })}</summary>
+              <p className="muted">Guardei o que havia antes. Desfazer volta tudo ao que era naquele momento, então o que você mudou depois de restaurar se perde.</p>
+              <div style={{ display: "flex", gap: 8 }}>
+                <ActionForm action={undoMyRestore} done="Pronto, voltou ao que era antes"><button>Desfazer</button></ActionForm>
+                <ActionForm action={forgetMyUndo} done="Cópia de antes apagada"><button className="ghost">Está tudo certo, apagar a cópia de antes</button></ActionForm>
+              </div>
+            </details>
+          )}
           <details>
             <summary>Excluir meus dados</summary>
             <ActionForm action={eraseMyData} done="Dados apagados" fail="Digite APAGAR para confirmar.">
