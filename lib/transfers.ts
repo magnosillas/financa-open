@@ -15,6 +15,7 @@ const RESERVE = /cofrinho|dinheiro (reservado|retirado)|reserva|resgate|aplica[c
 /** Entrada que o banco chama de transferência/pagamento entre contas suas: só vale como interna se a saída existir em outra conta conectada. */
 const TRANSFER_IN = /same person transfer|transfer - internal|transfer[eê]ncia interna|pagamento recebido/i;
 
+const SAME_DOC = "mesmo CPF nos dois lados";
 const abs = (t: Transaction) => Math.abs(t.amount);
 const day = (t: Transaction) => Date.parse(String(t.date).slice(0, 10));
 const doc = (p?: { documentNumber?: { value?: string } }) => p?.documentNumber?.value?.replace(/\D/g, "");
@@ -23,7 +24,8 @@ const plain = (v: string) => v.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerC
 /**
  * Marca como internas (fora de gastos e entradas) as transferências entre contas do próprio usuário:
  * 1) pagador e recebedor com o mesmo CPF/CNPJ; 2) texto da lista do usuário; 3) o mesmo valor saindo de uma
- * conta e entrando em outra em até 2 dias (inclui pagar a fatura de um cartão por Pix).
+ * conta e entrando em outra em até 2 dias (inclui pagar a fatura de um cartão por Pix), salvo se o CPF/CNPJ mostrar que
+ * uma das pontas é de outra pessoa.
  * Não mexe no que o usuário categorizou.
  */
 export function markTransfers(s: Snapshot, own: Own = { match: [] }): void {
@@ -43,22 +45,30 @@ export function markTransfers(s: Snapshot, own: Own = { match: [] }): void {
     if (!free(t)) continue;
     const p = t.paymentData;
     const a = doc(p?.payer), b = doc(p?.receiver);
-    if ((a && a === b) || (me && t.type === "DEBIT" && p?.receiver?.name && plain(p.receiver.name).trim() === me)) { mark(t, "mesmo CPF nos dois lados"); continue; }
+    if ((a && a === b) || (me && t.type === "DEBIT" && p?.receiver?.name && plain(p.receiver.name).trim() === me)) { mark(t, SAME_DOC); continue; }
     const text = plain(`${t.description ?? ""} ${p?.receiver?.name ?? ""} ${p?.payer?.name ?? ""}`);
     if (needles.some((n) => text.includes(n))) mark(t, "conta sua (lista em Regras)");
   }
 
+  // CPF/CNPJ do usuário: de quem as contas conectadas pagam e em nome de quem recebem (pode ser mais de um, ex.: MEI).
+  const mine = new Set(s.transactions.flatMap((t) => doc(t.type === "DEBIT" ? t.paymentData?.payer : t.paymentData?.receiver) || []));
+  // O documento pode vir mascarado ("***.456.789-**"): sobra só o miolo.
+  const third = (p?: { documentNumber?: { value?: string } }) => { const n = doc(p); return !!n && mine.size > 0 && ![...mine].some((m) => m.includes(n) || n.includes(m)); };
+  const cardAccounts = new Set(s.accounts.filter((a) => a.type === "CREDIT").map((a) => a.id));
+  /** O banco disse que o dinheiro foi para outra pessoa, ou veio de outra: valor igual é coincidência. Na fatura quem recebe é o banco do cartão, então ali não vale. */
+  const others = (d: Transaction, c: Transaction) => !cardAccounts.has(c.accountId) && (third(d.paymentData?.receiver) || third(c.paymentData?.payer));
+
   const used = new Set<Transaction>();
   const credits = s.transactions.filter((t) => t.type === "CREDIT");
   for (const d of s.transactions) {
-    if (d.type !== "DEBIT" || !free(d)) continue;
+    if (d.type !== "DEBIT" || !(free(d) || d.internalWhy === SAME_DOC)) continue;
     const cat = d.category ?? "";
     // Compra no cartão ou débito de loja não é transferência: só Pix/TED/boleto/sem categoria.
     if (d.creditCardMetadata || !/transfer|pix|ted|doc|slip|^$|^other$/i.test(cat)) continue;
-    const c = credits.find((x) => !used.has(x) && x.accountId !== d.accountId && abs(x) === abs(d) && Math.abs(day(x) - day(d)) <= 2 * 864e5);
+    const c = credits.find((x) => !used.has(x) && x.accountId !== d.accountId && abs(x) === abs(d) && Math.abs(day(x) - day(d)) <= 2 * 864e5 && !others(d, x));
     if (!c) continue;
     used.add(c);
-    mark(d, "o mesmo valor entrou em outra conta sua");
+    if (free(d)) mark(d, "o mesmo valor entrou em outra conta sua");
     if (!isInternal(c) && c.bankCategory === undefined) mark(c, "o mesmo valor saiu de outra conta sua");
   }
 
@@ -77,7 +87,7 @@ export function markTransfers(s: Snapshot, own: Own = { match: [] }): void {
     const forced = ext.some((n) => text.includes(n));
     if (needles.some((n) => text.includes(n)) || (used.has(c) && !forced)) continue;
     const pair = forced ? undefined : debits
-      .filter((d) => !used.has(d) && abs(d) === abs(c) && Math.abs(day(d) - day(c)) <= span)
+      .filter((d) => !used.has(d) && abs(d) === abs(c) && Math.abs(day(d) - day(c)) <= span && !others(d, c))
       .sort((x, y) => Math.abs(day(x) - day(c)) - Math.abs(day(y) - day(c)))[0];
     if (pair) {
       used.add(pair);

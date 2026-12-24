@@ -31,7 +31,8 @@ export function agenda(s: Snapshot, view: Snapshot, days = 60): AgendaEvent[] {
       const base = { card, amount: b.total, open: !b.official && b.status !== "fechada" };
       if (inRange(b.close)) out.push({ ...base, date: b.close, kind: "fecha" });
       if (inRange(b.due) && b.status !== "paga" && b.status !== "adiantada")
-        out.push({ ...base, date: b.due, kind: "vence", installments: b.txs.filter((t) => t.type === "DEBIT" && isInstallment(t)) });
+        // Paga em parte: falta só o resto.
+        out.push({ ...base, amount: b.status === "parcial" ? b.total - b.paid : b.total, date: b.due, kind: "vence", installments: b.txs.filter((t) => t.type === "DEBIT" && isInstallment(t)) });
     }
 
   for (const r of subscriptions(view))

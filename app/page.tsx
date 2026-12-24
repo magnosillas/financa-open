@@ -11,7 +11,7 @@ import RecurringActions from "@/components/RecurringActions";
 import SummaryButton from "@/components/SummaryButton";
 import WorthChart from "@/components/WorthChart";
 import {
-  addMonths, byCategory, byOwner, ME, monthLabel, monthly, overview, parseMonth, spendingByCard, today, topMerchants,
+  addMonths, appTz, byCategory, byOwner, ME, monthLabel, monthly, overview, parseMonth, spendingByCard, today, topMerchants,
 } from "@/lib/analytics";
 import { billStatus, cardBill } from "@/lib/bills";
 import { budgetUsage } from "@/lib/budgets";
@@ -231,10 +231,10 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ m
             {summary ? (
               <>
                 <ul style={{ margin: "0 0 12px", paddingLeft: 18 }}>{summary.text.split("\n").map((l, i) => <li key={i} style={{ marginBottom: 8 }}>{l}</li>)}</ul>
-                <p><small className="muted">Gerado em {new Date(summary.createdAt).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}</small></p>
+                <p><small className="muted">Gerado em {new Date(summary.createdAt).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: appTz() })}</small></p>
               </>
             ) : (
-              <p className="muted">A IA do seu PC escreve de 3 a 5 tópicos com os números desta tela.</p>
+              <p className="muted">A IA escreve de 3 a 5 tópicos com os números desta tela.</p>
             )}
             <SummaryButton key={`${month}${mine}`} month={month} again={!!summary} />
           </section>

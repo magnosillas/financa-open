@@ -1,5 +1,5 @@
 import "server-only";
-import { bankDates, brl, cardIds, cardNumber, institution, isExpense, isRefund, today, totals, txName } from "./analytics";
+import { appTz, bankDates, brl, cardIds, cardNumber, institution, isExpense, isRefund, today, totals, txName } from "./analytics";
 import type { Loaded } from "./view";
 
 const day = (t: { date: unknown }) => String(t.date).slice(0, 10);
@@ -62,8 +62,7 @@ export type Block =
   | { kind: "hero"; text: string; size: "l" | "m"; tone?: string }
   | { kind: "row"; title: string; note?: string; sub?: string; value: string; tone?: string };
 
-const tz = () => process.env.APP_TZ || "America/Sao_Paulo";
-const stamp = (iso: string) => new Date(iso).toLocaleString("pt-BR", { timeZone: tz(), day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).replace(",", "");
+const stamp = (iso: string) => new Date(iso).toLocaleString("pt-BR", { timeZone: appTz(), day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).replace(",", "");
 const dayLabel = (d: string, hoje: string) => (d === hoje ? "Hoje" : d === addDays(hoje, -1) ? "Ontem" : `${d.slice(8, 10)}/${d.slice(5, 7)}`);
 
 export function widgetBlocks(r: ReturnType<typeof resumoDoDia>): Block[] {

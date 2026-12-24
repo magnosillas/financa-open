@@ -1,4 +1,4 @@
-import { cardIds, countedTx, isExpense, today } from "./analytics";
+import { appTz, cardIds, countedTx, isExpense, today } from "./analytics";
 import { ruleKey } from "./rules";
 import type { Snapshot, Transaction } from "./types";
 
@@ -24,7 +24,7 @@ export type RecurringMarks = Record<string, { status: "cancelada" | "ignorar"; n
 function dataUntil(s: Snapshot, accountId: string): string {
   const item = s.accounts.find((a) => a.id === accountId)?.itemId;
   const at = s.items?.find((i) => i.id === item)?.lastUpdatedAt;
-  return at ? new Date(at).toLocaleDateString("sv-SE") : today();
+  return at ? new Date(at).toLocaleDateString("sv-SE", { timeZone: appTz() }) : today();
 }
 
 /** As que ainda devem cobrar. */

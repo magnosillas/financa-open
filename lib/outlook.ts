@@ -46,6 +46,13 @@ export function recurringIncome(s: Snapshot, now = today()) {
   return out.sort((a, b) => b.amount - a.amount);
 }
 
+/** Recorrentes que ainda faltam cair no mês. Fica fora a que já tem entrada de valor parecido (70% a 143%) no mês, mesmo com outra descrição: é o mesmo salário. */
+function missingIncome(view: Snapshot, now: string) {
+  const cards = cardIds(view);
+  const got = countedTx(view).filter((t) => monthKey(t.date) === now.slice(0, 7) && isIncome(t, cards)).map((t) => Math.abs(t.amount));
+  return recurringIncome(view, now).filter((i) => i.expected && !got.some((g) => g / i.amount >= 0.7 && g / i.amount <= 1.43));
+}
+
 /**
  * Saldo previsto para o último dia do mês, em dinheiro que entra e sai das contas:
  * saldo de hoje + entradas recorrentes que ainda faltam − faturas que vencem até o fim do mês
@@ -59,7 +66,7 @@ export function cashOutlook(s: Snapshot, view: Snapshot, now = today()) {
   const cards = cardIds(s);
   const cash = s.accounts.filter((a) => a.type === "BANK").reduce((x, a) => x + (a.balance ?? 0), 0);
 
-  const income = recurringIncome(view, now).filter((i) => i.expected);
+  const income = missingIncome(view, now);
   const incoming = income.reduce((x, i) => x + i.amount, 0);
 
   const events = agenda(s, view, daysLeft);
@@ -117,16 +124,11 @@ export function categoryOutlook(view: Snapshot, budgets: Budgets, now = today())
 
 /**
  * Entradas de um mês, pela mesma conta da Home e de Transações (`monthly` → `totals`): `received`.
- * Para o mês atual soma `expected`: recorrentes que ainda faltam cair. Uma recorrente não vale se o mês já tem
- * entrada de valor parecido (70% a 143%), mesmo com outra descrição, para não contar o salário duas vezes.
+ * Para o mês atual soma `expected`: recorrentes que ainda faltam cair (missingIncome).
  */
 export function monthIncome(view: Snapshot, month: string, now = today()) {
   const received = monthly(view, 1000, month).find((m) => m.month === month)?.income ?? 0;
   if (month !== now.slice(0, 7)) return { received, expected: 0, total: received };
-  const cards = cardIds(view);
-  const got = countedTx(view).filter((t) => monthKey(t.date) === month && isIncome(t, cards)).map((t) => Math.abs(t.amount));
-  const expected = recurringIncome(view, now)
-    .filter((i) => i.expected && !got.some((g) => g / i.amount >= 0.7 && g / i.amount <= 1.43))
-    .reduce((x, i) => x + i.amount, 0);
+  const expected = missingIncome(view, now).reduce((x, i) => x + i.amount, 0);
   return { received, expected, total: received + expected };
 }

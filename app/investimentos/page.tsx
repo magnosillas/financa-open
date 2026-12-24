@@ -17,7 +17,8 @@ const TYPE: Record<string, string> = {
   OTHER: "Outros",
 };
 
-const d = (x: unknown) => (x ? new Date(String(x)).toLocaleDateString("pt-BR") : "—");
+// Só a data, gravada como meia-noite UTC: em outro fuso cairia no dia anterior.
+const d = (x: unknown) => (x ? new Date(String(x)).toLocaleDateString("pt-BR", { timeZone: "UTC" }) : "—");
 
 export default async function Investimentos() {
   const s = await readSnapshot();
