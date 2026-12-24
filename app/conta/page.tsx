@@ -2,6 +2,7 @@ import { me, readUsers } from "@/lib/accounts";
 import { credentials, listItems } from "@/lib/pluggy";
 import ConnectBank from "@/components/ConnectBank";
 import { kvUpdatedAt } from "@/lib/kv";
+import { mailBackupState } from "@/lib/mailBackup";
 import { UNDO_KEY } from "@/lib/restore";
 import { SYNC_KEY } from "@/lib/shell";
 import { withTenant } from "@/lib/tenant";
@@ -13,7 +14,7 @@ import { ActionForm } from "@/components/Toaster";
 import { myWidgetToken } from "@/lib/widget";
 import { dataKeyForDevice, vaultStatus } from "@/lib/vault";
 import { headers } from "next/headers";
-import { addItemById, createWidgetToken, dropWidgetToken, dropItem, dropUser, eraseMyData, eraseOtherUser, forgetMyUndo, inviteUser, toggleAdmin, removePluggy, savePluggy, testMail, undoMyRestore } from "./actions";
+import { addItemById, createWidgetToken, dropWidgetToken, dropItem, dropUser, eraseMyData, eraseOtherUser, forgetMyUndo, inviteUser, mailBackupNow, toggleAdmin, toggleMailBackup, removePluggy, savePluggy, testMail, undoMyRestore } from "./actions";
 
 export const dynamic = "force-dynamic";
 
@@ -26,6 +27,7 @@ export default async function Conta() {
   const vault = await vaultStatus();
   const key = vault === "open" ? await dataKeyForDevice() : null;
   const banks = await listItems().catch(() => []);
+  const copy = await mailBackupState().catch(() => null);
   const undo = await kvUpdatedAt(UNDO_KEY).catch(() => null);
   const users = who.admin ? await readUsers() : [];
   // Só o estado da sincronização (quando e quanto), nunca o conteúdo dos dados de ninguém.
@@ -117,6 +119,22 @@ export default async function Conta() {
           <h2>Meus dados</h2>
           <p className="muted">Baixe uma cópia de tudo o que o app guarda sobre você (transações, regras, metas, conversas). As credenciais da Pluggy e o token do widget não entram. Se você usa senha de proteção, destrave antes.</p>
           <p><a className="btn" href="/api/meus-dados" download>Exportar meus dados (JSON)</a></p>
+          {copy && (
+            <details>
+              <summary>Cópia automática por e-mail ({copy.on ? "ligada" : "desligada"})</summary>
+              <p className="muted">Uma vez por semana, se algo mudou, o app manda para {who.email} um arquivo com tudo o que está aqui, trancado com a sua senha de proteção. Sem a senha ou o código de recuperação ninguém abre, nem você.{copy.at && ` Última: ${new Date(copy.at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" })}.`}</p>
+              {copy.on ? (
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  <ActionForm action={mailBackupNow} done="Cópia enviada" fail="Não consegui enviar. Confira o e-mail do servidor."><button className="ghost">Enviar uma agora</button></ActionForm>
+                  <ActionForm action={toggleMailBackup} done="Cópia automática desligada"><button className="ghost">Desligar</button></ActionForm>
+                </div>
+              ) : vault === "open" ? (
+                <ActionForm action={toggleMailBackup} done="Ligada. A primeira cópia já foi." fail="Não consegui enviar a primeira cópia. Confira o e-mail do servidor."><input type="hidden" name="on" value="1" /><button>Ligar e enviar a primeira</button></ActionForm>
+              ) : (
+                <p>Para ligar, <a href="/protecao"><u>crie a senha de proteção</u></a>: é ela que tranca a cópia.</p>
+              )}
+            </details>
+          )}
           <details>
             <summary>Restaurar uma cópia</summary>
             <RestoreData />

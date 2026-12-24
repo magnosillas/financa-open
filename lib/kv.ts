@@ -1,5 +1,6 @@
 import "server-only";
 import { AsyncLocalStorage } from "node:async_hooks";
+import { createHash } from "node:crypto";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { cache } from "react";
@@ -382,6 +383,20 @@ export async function kvExport(): Promise<Record<string, unknown>> {
     try { out[k] = JSON.parse(v); } catch { out[k] = v; }
   }
   return out;
+}
+
+/**
+ * Os mesmos dados do exportar, sem abrir: os valores já trancados com a chave pessoal e o cofre. Não precisa da senha, então serve à
+ * tarefa diária. O que ainda estiver com a chave do servidor fica de fora. `mark` muda quando algum dado muda.
+ */
+export async function kvSealed(): Promise<{ vault: string | null; rows: Record<string, string>; mark: string }> {
+  if (!sql) return { vault: null, rows: {}, mark: "" };
+  const vault = await kvGet(VAULT_KEY);
+  const keys = (await kvKeys()).filter((k) => !NOT_EXPORTED(k));
+  const found = await fetchRows(await scope(), keys);
+  const rows = Object.fromEntries([...found].filter(([, v]) => v.startsWith(PREFIX2)).map(([k, v]) => [k, v.slice(PREFIX2.length)]));
+  const mark = createHash("sha256").update(JSON.stringify([vault, Object.entries(rows).filter(([k]) => k !== "sync.json").sort()])).digest("base64url");
+  return { vault, rows, mark };
 }
 
 /**

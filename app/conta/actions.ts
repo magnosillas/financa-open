@@ -10,6 +10,7 @@ import { forgetUndo, undoRestore } from "@/lib/restore";
 import { headers } from "next/headers";
 import { addUser, me, removeUser, setRole } from "@/lib/accounts";
 import { sendMail } from "@/lib/mail";
+import { mailBackup, setMailBackup } from "@/lib/mailBackup";
 import { addItem, clearCredentials, connectToken, removeItem, saveCredentials } from "@/lib/pluggy";
 import { removeSub, saveSub, sendPush } from "@/lib/push";
 import { newWidgetToken, revokeWidgetToken } from "@/lib/widget";
@@ -103,6 +104,16 @@ export async function eraseMyData(form: FormData) {
   (await cookies()).delete(DK_COOKIE);
   revalidatePath("/", "layout");
   if (accessRemoved) redirect("/") // o layout mostra "sem acesso" a quem saiu da lista;
+}
+
+export async function toggleMailBackup(form: FormData) {
+  await setMailBackup(str(form, "on") === "1");
+  revalidatePath("/conta");
+}
+
+export async function mailBackupNow() {
+  if (!(await mailBackup(true))) throw new Error("Nada para enviar.");
+  revalidatePath("/conta");
 }
 
 export async function undoMyRestore() {

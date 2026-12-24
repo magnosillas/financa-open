@@ -2,6 +2,7 @@ import "server-only";
 import { adminEnvEmails, me, removeUserUnchecked } from "./accounts";
 import { setAccessEmail } from "./cfAccess";
 import { kvPurgeTenant } from "./kv";
+import { forgetMailBackup } from "./mailBackup";
 import { withTenant } from "./tenant";
 import { revokeWidgetTokenOf } from "./widget";
 
@@ -18,6 +19,7 @@ export async function eraseUser(email: string, removeAccess: boolean): Promise<{
   if (!target.includes("@")) throw new Error("Pessoa inválida.");
   if (who.email !== target && !who.admin) throw new Error("Só o administrador apaga os dados de outra pessoa.");
   await withTenant("_system", () => revokeWidgetTokenOf(target));
+  await forgetMailBackup(target);
   await withTenant(target, () => kvPurgeTenant(target));
   const protectedAdmin = adminEnvEmails().includes(target);
   if (removeAccess && !protectedAdmin) {

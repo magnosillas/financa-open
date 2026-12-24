@@ -1,4 +1,6 @@
 import { gunzipSync } from "node:zlib";
+import { openWith, unlockVault, type Vault } from "./keywrap";
+import { packed } from "./pack";
 
 /**
  * Confere o arquivo de "Exportar meus dados" antes de restaurar. Puro (sem banco nem Next) para poder ser testado sozinho.
@@ -73,6 +75,33 @@ export function parseBackup(raw: string): Backup {
 }
 
 const MAX = 64 * 1024 * 1024;
+
+/** Marca do arquivo da cópia por e-mail (lib/mailBackup.ts): os valores vão trancados, junto com o cofre que os abre. */
+export const FORMAT = "financa-open-trancada";
+const locked = shape({ exportedAt: date, vault: shape({ saltP: text, wrapP: text, saltR: text, wrapR: text }), rows: map(text) });
+
+/** Abre a cópia trancada com a senha (ou o código de recuperação) da época e devolve o texto da cópia comum. */
+export async function openLocked(file: unknown, secret: string): Promise<string> {
+  if (!locked(file)) throw new Error("Este arquivo não é uma cópia do app.");
+  const { exportedAt, vault, rows } = file as { exportedAt: string; vault: Vault; rows: Record<string, string> };
+  const dk = (await unlockVault(vault, secret, "password")) ?? (await unlockVault(vault, secret, "recovery"));
+  if (!dk) throw new Error("Senha ou código errado. Vale a senha que você usava quando a cópia foi feita.");
+  const data: Record<string, unknown> = {};
+  let room = MAX;
+  for (const [key, sealed] of Object.entries(rows)) {
+    if (!checkOf(key)) continue;
+    try {
+      const b = openWith(dk, sealed);
+      const plain = packed(b) ? gunzipSync(b, { maxOutputLength: room }) : b;
+      room -= plain.length;
+      data[key] = JSON.parse(plain.toString("utf8"));
+    } catch {
+      throw new Error(`A cópia está incompleta ou foi alterada (${key}). Nada foi mudado.`);
+    }
+  }
+  return JSON.stringify({ exportedAt, data });
+}
+
 /** O navegador manda compactado, para caber no limite de envio do servidor. */
 export function unzipBackup(body: Buffer): string {
   try {
