@@ -5,6 +5,8 @@ import { redirect } from "next/navigation";
 import { DK_COOKIE } from "@/lib/dk";
 import { setAccessEmail } from "@/lib/cfAccess";
 import { eraseUser } from "@/lib/erase";
+import { kvRequest } from "@/lib/kv";
+import { forgetUndo, undoRestore } from "@/lib/restore";
 import { headers } from "next/headers";
 import { addUser, me, removeUser, setRole } from "@/lib/accounts";
 import { sendMail } from "@/lib/mail";
@@ -101,6 +103,16 @@ export async function eraseMyData(form: FormData) {
   (await cookies()).delete(DK_COOKIE);
   revalidatePath("/", "layout");
   if (accessRemoved) redirect("/") // o layout mostra "sem acesso" a quem saiu da lista;
+}
+
+export async function undoMyRestore() {
+  await kvRequest(undoRestore);
+  revalidatePath("/", "layout");
+}
+
+export async function forgetMyUndo() {
+  await forgetUndo();
+  revalidatePath("/conta");
 }
 
 /** Administrador: remove a pessoa e apaga tudo o que ela tinha. */

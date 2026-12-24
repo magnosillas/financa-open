@@ -283,6 +283,22 @@ export async function kvPut(key: string, value: string): Promise<void> {
   await fs.rename(tmp, file(t, key));
 }
 
+/** Grava (texto) e apaga (null) várias chaves de uma vez: no Postgres vale tudo ou nada. */
+export async function kvReplace(values: Record<string, string | null>): Promise<void> {
+  const t = await scope();
+  const all = Object.entries(values);
+  if (!sql) {
+    for (const [k, v] of all) await (v === null ? kvDelete(k) : kvPut(k, v));
+    return;
+  }
+  await table();
+  const sealed = await Promise.all(all.map(async ([k, v]) => [k, v === null ? null : await seal(t, k, v)] as const));
+  await sql.transaction(sealed.map(([k, v]) => (v === null
+    ? sql`delete from kv where tenant = ${t} and key = ${k}`
+    : sql`insert into kv (tenant, key, value) values (${t}, ${k}, ${v}) on conflict (tenant, key) do update set value = excluded.value, updated_at = now()`)));
+  for (const [k] of all) forget(t, k), drop(mk(t, k));
+}
+
 /** Regrava compactado um valor grande de antes da compactação. Não muda o conteúdo: confere que abre igual e só troca se ninguém gravou nesse meio tempo. */
 export async function kvRepack(key: string): Promise<boolean> {
   if (!sql) return false;
@@ -352,8 +368,8 @@ async function kvKeys(): Promise<string[]> {
   return walk(file(t, "").replace(/[\\/]$/, ""), "");
 }
 
-/** Chaves que não saem na exportação: o cofre (só serve ao app) e os segredos criptografados com a chave do servidor (credenciais da Pluggy e token do widget, ambos ".enc"). Os "-cache.json" são contas prontas, refeitas sozinhas. */
-const NOT_EXPORTED = (k: string) => k === VAULT_KEY || k.endsWith(".enc") || k.endsWith("-cache.json");
+/** Chaves que não saem na exportação: o cofre (só serve ao app) e os segredos criptografados com a chave do servidor (credenciais da Pluggy e token do widget, ambos ".enc"). Os "-cache.json" são contas prontas, refeitas sozinhas; "restore-undo.json" é a cópia de antes de restaurar (lib/restore.ts). */
+const NOT_EXPORTED = (k: string) => k === VAULT_KEY || k.endsWith(".enc") || k.endsWith("-cache.json") || k === "restore-undo.json";
 
 /** Tudo o que o app guarda desta pessoa, já aberto (precisa da chave pessoal destravada). Serve ao "exportar meus dados". */
 export async function kvExport(): Promise<Record<string, unknown>> {
