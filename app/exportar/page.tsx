@@ -1,6 +1,6 @@
 import Empty from "@/components/Empty";
 import PrintButton from "@/components/PrintButton";
-import { accountLabel, byCategory, monthKey, monthLabel, monthly, parseMonth, spendingByCard, txName } from "@/lib/analytics";
+import { accountLabel, appTz, byCategory, monthKey, monthLabel, monthly, parseMonth, spendingByCard, txName } from "@/lib/analytics";
 import { budgetUsage } from "@/lib/budgets";
 import { groupInfo, groupOf } from "@/lib/categories";
 import { privacy } from "@/lib/privacy";
@@ -31,7 +31,7 @@ export default async function Exportar({ searchParams }: { searchParams: Promise
         <span className="muted">No diálogo de impressão, escolha "Salvar como PDF".</span>
       </div>
       <h1>Minhas finanças: {monthLabel(month)}</h1>
-      <p className="muted">{split ? (mine ? "Só os seus gastos." : "Gastos de todos.") : ""} Gerado em {new Date().toLocaleDateString("pt-BR")}.</p>
+      <p className="muted">{split ? (mine ? "Só os seus gastos." : "Gastos de todos.") : ""} Gerado em {new Date().toLocaleDateString("pt-BR", { timeZone: appTz() })}.</p>
       <h2>Resumo</h2>
       <table><tbody>
         <tr><td>Entradas</td><td className="num">{brl(total.income)}</td></tr>

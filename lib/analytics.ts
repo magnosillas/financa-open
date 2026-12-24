@@ -170,10 +170,12 @@ export function isIncome(t: Transaction, cards: Set<string>): boolean {
  * Data de hoje (YYYY-MM-DD) no fuso do usuário. Na Vercel o servidor roda em UTC, e aí o dia virava às 21h no Brasil:
  * uma parcela de amanhã já entrava como gasto de hoje. APP_TZ muda o fuso; o padrão é o de Brasília.
  */
+/** Fuso do usuário, para todo horário mostrado: o do servidor na nuvem é UTC. */
+export const appTz = () => process.env.APP_TZ || "America/Sao_Paulo";
 const dayFormats = new Map<string, Intl.DateTimeFormat>();
 export const today = () => {
   // Criar o formatador de Intl é caro (~0,3 ms) e isFuture() chama today() uma vez por transação: um por fuso, reaproveitado.
-  const tz = process.env.APP_TZ || "America/Sao_Paulo";
+  const tz = appTz();
   let f = dayFormats.get(tz);
   if (!f) dayFormats.set(tz, (f = new Intl.DateTimeFormat("sv-SE", { timeZone: tz })));
   return f.format(new Date());
@@ -369,7 +371,7 @@ export function bankDates(s: Snapshot): string {
     .filter((i) => i.lastUpdatedAt)
     .map((i) => {
       const account = s.accounts.find((a) => a.itemId === i.id);
-      const when = new Date(i.lastUpdatedAt!).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+      const when = new Date(i.lastUpdatedAt!).toLocaleString("pt-BR", { timeZone: appTz(), day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
       return `${account ? institution(s, account) : i.connector.name} até ${when}`;
     })
     .join("; ");

@@ -1,13 +1,13 @@
 import Link from "next/link";
 import Empty from "@/components/Empty";
 import Money from "@/components/Money";
-import { institution, parseMonth, savingsBoxes } from "@/lib/analytics";
+import { appTz, institution, parseMonth, savingsBoxes } from "@/lib/analytics";
 import { privacy } from "@/lib/privacy";
 import { readSnapshot } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
-const when = (x: unknown) => new Date(String(x)).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
+const when = (x: unknown) => new Date(String(x)).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: appTz() });
 
 export default async function Contas({ searchParams }: { searchParams: Promise<{ mes?: string }> }) {
   const s = await readSnapshot();
@@ -71,7 +71,7 @@ export default async function Contas({ searchParams }: { searchParams: Promise<{
             </div>
             <div className="line"><span className="muted">Última coleta</span><span>{i.lastUpdatedAt ? when(i.lastUpdatedAt) : "ainda não houve"}</span></div>
             {i.nextAutoSyncAt && <div className="line"><span className="muted">Próxima automática</span><span>{when(i.nextAutoSyncAt)}</span></div>}
-            {i.consentExpiresAt && <div className="line"><span className="muted">Autorização vale até</span><span>{new Date(i.consentExpiresAt).toLocaleDateString("pt-BR")}</span></div>}
+            {i.consentExpiresAt && <div className="line"><span className="muted">Autorização vale até</span><span>{new Date(i.consentExpiresAt).toLocaleDateString("pt-BR", { timeZone: "UTC" })}</span></div>}
             {!hidden && <small className="muted" style={{ overflowWrap: "anywhere" }}>{i.id}</small>}
           </section>
         ))}

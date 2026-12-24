@@ -1,7 +1,7 @@
 import Link from "next/link";
 import Empty from "@/components/Empty";
 import Money from "@/components/Money";
-import { today } from "@/lib/analytics";
+import { appTz, today } from "@/lib/analytics";
 import { resumoDoDia } from "@/lib/hoje";
 import { privacy } from "@/lib/privacy";
 import { loadView } from "@/lib/view";
@@ -42,7 +42,7 @@ export default async function Hoje() {
         <div className="list"><Link href={`/transacoes?mes=${today().slice(0, 7)}&tipo=gastos`}>Ver todas as transações</Link></div>
       </section>
 
-      <p className="muted"><small>{r.fresh ? `Dados dos bancos: ${r.fresh}.` : `Sincronizado em ${new Date(s.syncedAt).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}.`} Os bancos renovam mais ou menos uma vez por dia, então compras muito recentes podem não aparecer ainda.</small></p>
+      <p className="muted"><small>{r.fresh ? `Dados dos bancos: ${r.fresh}.` : `Sincronizado em ${new Date(s.syncedAt).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: appTz() })}.`} Os bancos renovam mais ou menos uma vez por dia, então compras muito recentes podem não aparecer ainda.</small></p>
     </>
   );
 }
