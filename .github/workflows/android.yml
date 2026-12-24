@@ -40,6 +40,7 @@ jobs:
           name: finwidget-apk
           path: android/app/build/outputs/apk/release/*.apk
       - name: Publicar o APK numa release (para baixar pelo celular)
+        if: github.ref == 'refs/heads/main' # branch de teste só gera o artefato, sem trocar o APK oficial
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
