@@ -1,22 +1,27 @@
 "use client";
 import { useActionState, useState } from "react";
-import { changePasswordAction, lockAction, setupAction, unlockAction, type VaultState } from "@/app/protecao/actions";
+import { changePasswordAction, lockAction, newRecoveryAction, setupAction, unlockAction, type VaultState } from "@/app/protecao/actions";
 
 const none: VaultState = {};
 
-export function SetupForm({ min }: { min: number }) {
-  const [state, act, pending] = useActionState(setupAction, none);
+function RecoveryCode({ code }: { code: string }) {
   const [saved, setSaved] = useState(false);
-  if (state.recovery)
-    return (
-      <>
-        <h2>Guarde este código de recuperação</h2>
-        <p className="muted">Se você esquecer a senha, é o único jeito de abrir seus dados de novo. Ele aparece só agora. Anote no papel ou salve no seu gerenciador de senhas.</p>
-        <p><code style={{ fontSize: 18, letterSpacing: 1, wordBreak: "break-all" }}>{state.recovery}</code></p>
-        <p><label><input type="checkbox" checked={saved} onChange={(e) => setSaved(e.target.checked)} /> Guardei o código em lugar seguro</label></p>
-        <button disabled={!saved} onClick={() => (window.location.href = "/")}>Continuar</button>
-      </>
-    );
+  return (
+    <>
+      <h2>Guarde este código de recuperação</h2>
+      <p className="muted">Se você esquecer a senha, é o único jeito de abrir seus dados de novo. Ele aparece só agora. Anote no papel ou salve no seu gerenciador de senhas.</p>
+      <p><code style={{ fontSize: 18, letterSpacing: 1, wordBreak: "break-all" }}>{code}</code></p>
+      <p><label><input type="checkbox" checked={saved} onChange={(e) => setSaved(e.target.checked)} /> Guardei o código em lugar seguro</label></p>
+      <button disabled={!saved} onClick={() => (window.location.href = "/")}>Continuar</button>
+    </>
+  );
+}
+
+/** done: já tem senha. Criar a senha recarrega a página já com done, e o código mora no estado daqui: por isso é este componente que decide o que mostrar. */
+export function SetupForm({ min, done }: { min: number; done: boolean }) {
+  const [state, act, pending] = useActionState(setupAction, none);
+  if (state.recovery) return <RecoveryCode code={state.recovery} />;
+  if (done) return <ManageForms min={min} />;
   return (
     <form action={act}>
       <h2>Proteja seus dados com uma senha só sua</h2>
@@ -47,8 +52,10 @@ export function UnlockForm() {
   );
 }
 
-export function ManageForms({ min }: { min: number }) {
+function ManageForms({ min }: { min: number }) {
   const [state, act, pending] = useActionState(changePasswordAction, none);
+  const [code, newCode, making] = useActionState(newRecoveryAction, none);
+  if (code.recovery) return <RecoveryCode code={code.recovery} />;
   return (
     <>
       <h2>Seus dados estão protegidos</h2>
@@ -62,7 +69,14 @@ export function ManageForms({ min }: { min: number }) {
         {state.ok && <p style={{ color: "var(--green)" }}>Senha trocada.</p>}
         <button disabled={pending}>Trocar senha</button>
       </form>
-      <form action={lockAction}><p><button className="ghost">Sair deste aparelho (pedir a senha de novo)</button></p></form>
+      <form action={newCode}>
+        <h3>Código de recuperação</h3>
+        <p className="muted">É o único jeito de abrir seus dados se você esquecer a senha. Se não anotou ou perdeu o seu, gere outro. O anterior deixa de valer.</p>
+        <p><label className="field">Senha atual<input name="current" type="password" required autoComplete="current-password" /></label></p>
+        {code.error && <p role="alert" style={{ color: "var(--red)" }}>{code.error}</p>}
+        <button disabled={making}>{making ? "Gerando…" : "Gerar código novo"}</button>
+      </form>
+      <form action={lockAction} style={{ marginTop: 16 }}><p><button className="ghost">Sair deste aparelho (pedir a senha de novo)</button></p></form>
     </>
   );
 }
