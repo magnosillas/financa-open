@@ -1,9 +1,11 @@
 import "server-only";
+import { today } from "./analytics";
+import { kvRepack, kvRequest } from "./kv";
 import { pluggy } from "./pluggy";
 import { tenant } from "./tenant";
 import { keepHistory } from "./merge";
-import { importFolder, readRawSnapshot, recordHistory, writeSnapshot } from "./store";
-import type { Snapshot } from "./types";
+import { importFolder, readRawSnapshot, readSyncState, recordHistory, writeSnapshot, writeSyncState } from "./store";
+import type { Item, Snapshot } from "./types";
 
 async function allPages<T>(
   fetchPage: (page: number) => Promise<{ results: T[]; totalPages: number }>,
@@ -28,17 +30,29 @@ function msg(e: unknown): string {
  * Lê tudo da Pluggy para os items configurados e salva em data/snapshot.json.
  * Não pede pro banco atualizar: pega o que a Pluggy já coletou
  * (items de Open Finance sincronizam sozinhos periodicamente).
+ * Com ifChanged (sincronizações automáticas), se nenhum banco renovou desde a última busca completa de hoje, só anota que
+ * conferiu e devolve null: não lê nem regrava o snapshot.
  */
-export async function syncAll(): Promise<Snapshot> {
+export async function syncAll(): Promise<Snapshot>;
+export async function syncAll(opts: { ifChanged: boolean }): Promise<Snapshot | null>;
+export async function syncAll({ ifChanged = false } = {}): Promise<Snapshot | null> {
   // Uma por vez por tenant: o botão, a abertura da página e o timer podem coincidir.
   const t = await tenant();
-  let p = running.get(t);
-  if (!p) running.set(t, (p = doSync().finally(() => running.delete(t))));
+  const now = running.get(t);
+  // Quem pediu a busca completa não aceita o "sem novidade" de uma automática que já estava andando.
+  if (now && (ifChanged || !now.ifChanged)) return now.p;
+  if (now) await now.p.catch(() => null);
+  const p = kvRequest(() => doSync(ifChanged)).finally(() => { if (running.get(t)?.p === p) running.delete(t); });
+  running.set(t, { p, ifChanged });
   return p;
 }
-const running = new Map<string, Promise<Snapshot>>();
+const running = new Map<string, { p: Promise<Snapshot | null>; ifChanged: boolean }>();
 
-async function doSync(): Promise<Snapshot> {
+/** O estado dos bancos na Pluggy: muda quando um deles renova, entra, sai ou dá erro. */
+const itemsState = (items: Item[]) =>
+  JSON.stringify(items.map((i) => [i.id, i.status, i.executionStatus, i.updatedAt, i.lastUpdatedAt]).sort((a, b) => String(a[0]).localeCompare(String(b[0]))));
+
+async function doSync(ifChanged: boolean): Promise<Snapshot | null> {
   const { client, itemIds: ids } = await pluggy();
   if (ids.length === 0) throw new Error("Conecte ao menos um banco em Minha conta.");
 
@@ -47,11 +61,25 @@ async function doSync(): Promise<Snapshot> {
   from.setMonth(from.getMonth() - months);
   const dateFrom = from.toISOString().slice(0, 10);
 
+  const startedAt = new Date().toISOString();
+  const found = new Map<string, Item | Error>();
+  await Promise.all(ids.map(async (id) => found.set(id, await client.fetchItem(id).catch((e) => new Error(msg(e))))));
+  const all = [...found.values()].filter((x): x is Item => !(x instanceof Error));
+  const items = all.length === ids.length ? itemsState(all) : undefined; // faltou algum: não dá para dizer que nada mudou
+  // Uma busca completa por dia acontece sempre: é ela que grava o patrimônio do dia e pega correções sem renovação.
+  if (ifChanged && items) {
+    const last = await readSyncState().catch(() => null);
+    if (last?.day === today() && last.items === items) {
+      await writeSyncState({ ...last, checkedAt: startedAt });
+      return null;
+    }
+  }
+
   const old = await readRawSnapshot();
   // Falha em dado essencial: não grava, para não trocar dados bons por incompletos.
   let incomplete = false;
   let snap: Snapshot = {
-    syncedAt: new Date().toISOString(),
+    syncedAt: startedAt,
     items: [],
     accounts: [],
     transactions: [],
@@ -69,13 +97,13 @@ async function doSync(): Promise<Snapshot> {
   }
 
   for (const id of ids) {
-    try {
-      snap.items.push(await client.fetchItem(id));
-    } catch (e) {
-      snap.errors.push(`Item ${id}: ${msg(e)}`);
+    const item = found.get(id)!;
+    if (item instanceof Error) {
+      snap.errors.push(`Item ${id}: ${item.message}`);
       incomplete = true;
       continue;
     }
+    snap.items.push(item);
 
     try {
       const accounts = (await client.fetchAccounts(id)).results;
@@ -130,6 +158,9 @@ async function doSync(): Promise<Snapshot> {
   await writeSnapshot(snap);
   // Os dados já foram salvos: falhar no histórico não pode parecer falha da sincronização.
   await recordHistory(snap).catch((e) => console.error("Histórico:", msg(e)));
+  // Com erro parcial não guarda o estado: a próxima automática tenta tudo de novo.
+  await writeSyncState({ checkedAt: startedAt, ...(!snap.errors.length && { day: today(), items }) }).catch((e) => console.error("Estado da sincronização:", msg(e)));
+  await kvRepack("ofx.json").catch((e) => console.error("Compactar extratos:", msg(e)));
   await importFolder().catch((e) => snap.errors.push(`Extratos da pasta: ${msg(e)}`));
   return snap;
 }

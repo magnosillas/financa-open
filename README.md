@@ -115,6 +115,8 @@ components/       componentes de interface
 lib/pluggy.ts     cliente da Pluggy e credenciais de cada usuário
 lib/sync.ts       busca items, contas, transações, faturas, investimentos e empréstimos
 lib/store.ts      persistência (arquivos em data/ no PC, Postgres na nuvem)
+lib/kv.ts         acesso ao banco: criptografia, compactação e leitura que só baixa o que mudou
+lib/derived.ts    contas prontas (menu e widget) que valem até algum dado mudar
 lib/analytics.ts  cálculos de patrimônio, categorias e recorrentes
 lib/ai*.ts        assistente (provedores e ferramentas)
 proxy.ts          proteção por Cloudflare Access

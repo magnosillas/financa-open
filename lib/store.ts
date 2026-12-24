@@ -2,7 +2,7 @@ import "server-only";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { DATA_DIR } from "./config";
-import { kvGet, kvPut } from "./kv";
+import { kvGet, kvPrefetch, kvPut, kvRequest } from "./kv";
 import { overview, today } from "./analytics";
 import { GROUPS, type Group, type Words } from "./categories";
 import defaultWords from "./keywords.json";
@@ -17,7 +17,15 @@ import type { Goal } from "./goals";
 import type { InvestGroupRules } from "./portfolio";
 import type { Cards, Snapshot } from "./types";
 
-export async function readSnapshot(): Promise<Snapshot | null> {
+/** Tudo o que entra na leitura do snapshot: vem numa só consulta ao banco. */
+export const SNAPSHOT_KEYS = [
+  "snapshot.json", "rules.json", "categories.json", "recurring.json", "owners.json", "cards.json", "keywords.json",
+  "ofx.json", "people.json", "own.json",
+];
+
+export const readSnapshot = (): Promise<Snapshot | null> => kvRequest(loadSnapshot);
+async function loadSnapshot(): Promise<Snapshot | null> {
+  await kvPrefetch(SNAPSHOT_KEYS);
   const [rules, custom, marks, owners, cards, words, statements, people] =
     await Promise.all([readRules(), readCustomGroups(), readRecurring(), readOwners(), readCards(), readWords(), readStatements(), readPeople()]);
   const split = isSplit(people);
@@ -136,6 +144,11 @@ export const writeDismissed = (ids: string[]) => writeJson("alerts.json", ids);
 export type Summaries = Record<string, { text: string; createdAt: string }>;
 export const readSummaries = () => readJson<Summaries>("summaries.json", {});
 export const writeSummaries = (s: Summaries) => writeJson("summaries.json", s);
+
+/** Última conferência com a Pluggy. checkedAt: quando; day e items: o dia e o estado dos bancos na última busca completa (ver sync.ts). */
+export type SyncState = { checkedAt: string; day?: string; items?: string };
+export const readSyncState = () => readJson<SyncState | null>("sync.json", null);
+export const writeSyncState = (s: SyncState) => writeJson("sync.json", s);
 
 /** Patrimônio por dia (YYYY-MM-DD); o último valor do dia vence. */
 export type History = Record<string, ReturnType<typeof overview>>;

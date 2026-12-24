@@ -1,7 +1,8 @@
 import { me, readUsers } from "@/lib/accounts";
 import { credentials, listItems } from "@/lib/pluggy";
 import ConnectBank from "@/components/ConnectBank";
-import { readRawSnapshot } from "@/lib/store";
+import { kvUpdatedAt } from "@/lib/kv";
+import { SYNC_KEY } from "@/lib/shell";
 import { withTenant } from "@/lib/tenant";
 import InstallHint from "@/components/InstallHint";
 import PushToggle from "@/components/PushToggle";
@@ -26,8 +27,8 @@ export default async function Conta() {
   const users = who.admin ? await readUsers() : [];
   // Só o estado da sincronização (quando e quanto), nunca o conteúdo dos dados de ninguém.
   const status = new Map(await Promise.all(users.map(async (u) => {
-    const snap = await withTenant(u.email, readRawSnapshot).catch(() => null);
-    return [u.email, snap ? `sincronizado em ${new Date(snap.syncedAt).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}` : "ainda não sincronizou"] as const;
+    const at = await withTenant(u.email, async () => (await kvUpdatedAt(SYNC_KEY)) ?? (await kvUpdatedAt("snapshot.json"))).catch(() => null);
+    return [u.email, at ? `sincronizado em ${at.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}` : "ainda não sincronizou"] as const;
   })));
   return (
     <>

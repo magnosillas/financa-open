@@ -1,6 +1,6 @@
 import "server-only";
 import { monthLabel } from "./analytics";
-import { kvDelete, kvGet, kvList, kvPut } from "./kv";
+import { kvDelete, kvGet, kvList, kvPrefetch, kvPut, kvRequest } from "./kv";
 
 export type Msg = { role: "user" | "assistant"; content: string };
 export type SavedChat = {
@@ -26,11 +26,12 @@ export async function readChat(id: string): Promise<SavedChat | null> {
   }
 }
 
-export async function listChats(): Promise<SavedChat[]> {
+export const listChats = (): Promise<SavedChat[]> => kvRequest(async () => {
   const names = await kvList("chats");
+  await kvPrefetch(names);
   const chats = await Promise.all(names.filter((n) => n.endsWith(".json")).map((n) => readChat(n.slice("chats/".length, -".json".length))));
   return chats.filter((c) => c !== null).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-}
+});
 
 export async function saveChat(id: string, month: string, messages: Msg[]): Promise<void> {
   if (!isChatId(id)) return;
