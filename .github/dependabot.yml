@@ -1,0 +1,22 @@
+# Uma vez por mês o GitHub abre PRs com as versões novas; correção de segurança vem na hora. Nada entra sem o CI passar e alguém mergear.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule: { interval: monthly }
+    open-pull-requests-limit: 5
+    groups:
+      menores:
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }
+    groups:
+      actions:
+        patterns: ["*"]
+  - package-ecosystem: gradle
+    directory: /android
+    schedule: { interval: monthly }
+    groups:
+      android:
+        patterns: ["*"]
