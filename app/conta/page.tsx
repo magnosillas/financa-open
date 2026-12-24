@@ -63,7 +63,7 @@ export default async function Conta() {
               <span>{b.name}<br /><small className={b.problem ? undefined : "muted"} style={b.problem ? { color: "var(--red)" } : undefined}>{b.error ? `Não achei na Pluggy (${b.error})` : b.problem ? "Precisa reconectar" : "Conectado"}{b.updatedAt && ` · atualizado em ${new Date(b.updatedAt).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}`}</small></span>
               <span style={{ display: "flex", gap: 8 }}>
                 {!b.error && <ConnectBank updateItem={b.id} label="Reconectar" ghost />}
-                <ActionForm action={dropItem} done="Banco removido do app"><input type="hidden" name="id" value={b.id} /><button className="ghost">Remover</button></ActionForm>
+                <ActionForm action={dropItem} done="Banco removido do app. O histórico fica guardado e volta se você reconectar."><input type="hidden" name="id" value={b.id} /><button className="ghost">Remover</button></ActionForm>
               </span>
             </div>
           ))}

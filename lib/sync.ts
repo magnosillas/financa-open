@@ -4,7 +4,8 @@ import { kvRepack, kvRequest } from "./kv";
 import { pluggy } from "./pluggy";
 import { tenant } from "./tenant";
 import { keepHistory } from "./merge";
-import { importFolder, readRawSnapshot, readSyncState, recordHistory, writeSnapshot, writeSyncState } from "./store";
+import { movedTransactions, reconnect } from "./reconnect";
+import { importFolder, moveAccounts, moveTransactions, readArchive, readRawSnapshot, readSyncState, recordHistory, writeArchive, writeSnapshot, writeSyncState } from "./store";
 import type { Item, Snapshot } from "./types";
 
 async function allPages<T>(
@@ -78,6 +79,7 @@ async function doSync(ifChanged: boolean): Promise<Snapshot | null> {
   const old = await readRawSnapshot();
   // Falha em dado essencial: não grava, para não trocar dados bons por incompletos.
   let incomplete = false;
+  let afterwards: (() => Promise<void>) | null = null;
   let snap: Snapshot = {
     syncedAt: startedAt,
     items: [],
@@ -154,8 +156,24 @@ async function doSync(ifChanged: boolean): Promise<Snapshot | null> {
   }
 
   if (incomplete && old) throw new Error(`Não atualizei; mantive os dados anteriores. ${snap.errors[0]}`);
-  if (old) snap = keepHistory(old, snap, dateFrom);
+  if (old) {
+    const ids = (x: Snapshot) => new Set(x.accounts.map((a) => a.id));
+    const before = ids(old), now = ids(snap);
+    let past = old;
+    let back = new Set<string>();
+    // Conta que saiu ou entrou: guarda o histórico da que saiu e devolve o da que voltou.
+    if ([...before].some((id) => !now.has(id)) || [...now].some((id) => !before.has(id))) {
+      const r = reconnect(old, await readArchive(), snap);
+      ({ past, back } = r);
+      if (r.safe.accounts.length) await writeArchive(r.safe);
+      await moveAccounts(r.moved);
+      if (r.safe.accounts.length > r.archive.accounts.length) afterwards = () => writeArchive(r.archive.accounts.length ? r.archive : null);
+    }
+    await moveTransactions(movedTransactions(past, snap));
+    snap = keepHistory(past, snap, dateFrom, back);
+  }
   await writeSnapshot(snap);
+  await afterwards?.().catch((e) => console.error("Contas guardadas:", msg(e)));
   // Os dados já foram salvos: falhar no histórico não pode parecer falha da sincronização.
   await recordHistory(snap).catch((e) => console.error("Histórico:", msg(e)));
   // Com erro parcial não guarda o estado: a próxima automática tenta tudo de novo.
