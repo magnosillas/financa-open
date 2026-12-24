@@ -46,6 +46,8 @@ class ConfigActivity : Activity() {
                 status.text = "Chave de dados inválida. Abra o link de Minha conta de novo."
                 return
             }
+            // Outro endereço: a chave de dados e o resumo guardados são do site antigo e não podem ir para o novo.
+            if (Vault.get(this, "url") != url) for (old in listOf("key", "seen", "last", "lastAt")) Vault.remove(this, old)
             Vault.put(this, "url", url)
             Vault.put(this, "token", token)
             if (key != null) {

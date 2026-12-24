@@ -108,6 +108,7 @@ class DayWidget : AppWidgetProvider() {
                     401 -> throw Exception("Token recusado (401). Crie outro em Minha conta.")
                     404 -> throw Exception("Sem dados ainda. Sincronize no app.")
                     423 -> throw Exception("Dados protegidos por senha. Abra o link de configuração de novo em Minha conta.")
+                    in 500..599 -> throw Exception("O site está fora agora. Mostrando os últimos dados.")
                     else -> throw Exception("O app respondeu $code. Confira o acesso do Cloudflare.")
                 }
             } finally {

@@ -18,6 +18,12 @@ const STALE_MS = 3 * 60 * 60 * 1000;
 
 const headers = { "Cache-Control": "no-store" };
 
+/** Não deu para ler os dados agora (banco fora, cota). O app do celular mantém o último resumo. */
+const down = (e: unknown) => {
+  console.error("widget:", (e as Error)?.message);
+  return Response.json({ error: "Não consegui ler os dados agora. Tente de novo mais tarde." }, { status: 503, headers });
+};
+
 /** Resposta pronta guardada no banco (lib/derived.ts): o widget chama o dia inteiro e só refaz a conta se algum dado mudou. */
 const CACHE_KEY = "widget-cache.json";
 
@@ -35,8 +41,14 @@ async function compute(protectedData: boolean) {
  */
 export async function GET(req: Request) {
   const token = /^Bearer (\S+)$/.exec(req.headers.get("authorization") ?? "")?.[1] ?? "";
-  const email = await ownerOfWidgetToken(token).catch(() => null);
+  let email: string | null;
+  try {
+    email = await ownerOfWidgetToken(token);
+  } catch (e) {
+    return down(e); // banco fora não é token inválido: um 401 aqui faria a pessoa trocar um token que está certo
+  }
   if (!email) return new Response("Não autorizado.", { status: 401, headers });
+  let failure: unknown;
   const out = await withTenant(email, () => kvRequest(async () => {
     await kvPrefetch([VAULT_KEY, SYNC_KEY, CACHE_KEY], PAGE_KEYS);
     // Com senha própria, o app manda a chave no header x-data-key; sem ela não há como abrir os dados.
@@ -49,7 +61,8 @@ export async function GET(req: Request) {
     const res = await derived(CACHE_KEY, PAGE_KEYS, `${today()}|${status}`, () => compute(status === "open"));
     console.log(`perf: widget ${kvStats()}`);
     return res;
-  })).catch(() => null);
+  })).catch((e) => { failure = e; return null; });
+  if (failure) return down(failure);
   if (out === "locked") return Response.json({ error: "Dados protegidos por senha: abra o link de configuração de novo em Minha conta." }, { status: 423, headers });
   if (!out) return Response.json({ error: "Sem dados ainda. Sincronize no app." }, { status: 404, headers });
   return Response.json({ date: out.date, dataAt: out.dataAt, blocks: widgetBlocks(out), protected: out.protectedData, alerts: out.alerts }, { headers });
