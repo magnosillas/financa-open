@@ -1,6 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { changePassword, createVault, lockDevice, unlock, MIN_PASSWORD } from "@/lib/vault";
+import { changePassword, changeRecovery, createVault, lockDevice, unlock, MIN_PASSWORD } from "@/lib/vault";
 
 export type VaultState = { error?: string; recovery?: string; ok?: boolean };
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
@@ -35,6 +35,14 @@ export async function changePasswordAction(_: VaultState, form: FormData): Promi
   try {
     await changePassword(str(form, "current"), str(form, "next"));
     return { ok: true };
+  } catch (e) {
+    return { error: msg(e) };
+  }
+}
+
+export async function newRecoveryAction(_: VaultState, form: FormData): Promise<VaultState> {
+  try {
+    return { recovery: await changeRecovery(str(form, "current")) };
   } catch (e) {
     return { error: msg(e) };
   }

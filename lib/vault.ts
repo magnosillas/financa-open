@@ -2,7 +2,7 @@ import "server-only";
 import { cookies } from "next/headers";
 import { me, readUsers } from "./accounts";
 import { DK_COOKIE, dataKey } from "./dk";
-import { checkKey, newVault, rewrapPassword, unlockVault, MIN_PASSWORD, type Vault } from "./keywrap";
+import { checkKey, newVault, rewrapPassword, rewrapRecovery, unlockVault, MIN_PASSWORD, type Vault } from "./keywrap";
 import { hasDb, kvGet, kvMigrateToKey, kvPut, VAULT_KEY } from "./kv";
 
 /**
@@ -84,16 +84,30 @@ export async function lockDevice(): Promise<void> {
   (await cookies()).delete(DK_COOKIE);
 }
 
-export async function changePassword(oldPassword: string, newPassword: string): Promise<void> {
+/** O cofre e a chave de dados, para quem acabou de digitar a senha certa. */
+async function withPassword(password: string): Promise<{ v: Vault; dk: Buffer }> {
   const email = (await me()).email;
   await throttle(email);
   const v = await readVault();
-  const dk = v && (await unlockVault(v, oldPassword, "password"));
+  const dk = v && (await unlockVault(v, password, "password"));
   if (!v || !dk) {
     failed(email);
     throw new Error("A senha atual está incorreta.");
   }
+  return { v, dk };
+}
+
+export async function changePassword(oldPassword: string, newPassword: string): Promise<void> {
+  const { v, dk } = await withPassword(oldPassword);
   await kvPut(VAULT_KEY, JSON.stringify(await rewrapPassword(v, dk, newPassword)));
+}
+
+/** Gera outro código de recuperação (mostrado uma única vez); o anterior deixa de valer. */
+export async function changeRecovery(password: string): Promise<string> {
+  const { v, dk } = await withPassword(password);
+  const { vault, recovery } = await rewrapRecovery(v, dk);
+  await kvPut(VAULT_KEY, JSON.stringify(vault));
+  return recovery;
 }
 
 /** A chave de dados em texto, só para montar o link de configuração do app do Android (a página é da própria pessoa). */

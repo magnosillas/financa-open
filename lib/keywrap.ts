@@ -71,6 +71,13 @@ export function checkKey(vault: Vault, dk: Buffer): boolean {
   }
 }
 
+/** Troca só o código de recuperação: a senha e a chave de dados continuam valendo, e o código antigo deixa de abrir. */
+export async function rewrapRecovery(vault: Vault, dk: Buffer): Promise<{ vault: Vault; recovery: string }> {
+  const recovery = newRecoveryCode();
+  const saltR = randomBytes(16);
+  return { recovery, vault: { ...vault, saltR: saltR.toString("base64"), wrapR: sealWith(await kek(normalizeRecovery(recovery), saltR), dk) } };
+}
+
 /** Troca só a senha: a chave de dados e o código de recuperação continuam valendo. */
 export async function rewrapPassword(vault: Vault, dk: Buffer, password: string): Promise<Vault> {
   if (password.length < MIN_PASSWORD) throw new Error(`A senha precisa ter pelo menos ${MIN_PASSWORD} caracteres.`);
