@@ -5,22 +5,19 @@ import { alerts } from "./alerts";
 import { onlyMine } from "./analytics";
 import { privacy } from "./privacy";
 import { isSplit, label } from "./people";
-import { kvPrefetch } from "./kv";
-import { readBudgets, readCards, readDismissed, readPeople, readSnapshot } from "./store";
+import { kvPrefetch, kvRequest } from "./kv";
+import { readBudgets, readCards, readDismissed, readPeople, readSnapshot, SNAPSHOT_KEYS } from "./store";
 
 /**
  * s: tudo (faturas e saldos). view: o que conta como gasto, conforme o botão
  * "Só meus gastos / Todos" (padrão: só meus). Sem divisão entre pessoas, tudo é do usuário.
  * people: nomes para escolher o dono; vazio sem divisão e no modo demonstração.
  */
-/** Chaves que toda tela precisa: vêm numa só consulta ao banco em vez de uma por chave. */
-export const PAGE_KEYS = [
-  "snapshot.json", "rules.json", "categories.json", "recurring.json", "owners.json", "cards.json", "keywords.json",
-  "ofx.json", "people.json", "own.json", "budgets.json", "alerts.json", "vault.json",
-];
+/** Chaves que as telas com dados precisam (vêm numa só consulta) e de que dependem os avisos e o resumo do dia. */
+export const PAGE_KEYS = [...SNAPSHOT_KEYS, "budgets.json", "alerts.json"];
 
 /** React.cache: o layout e a página chamam, mas o snapshot é lido, aberto e processado uma vez por requisição. */
-export const loadView = cache(async () => {
+export const loadView = cache(() => kvRequest(async () => {
   await kvPrefetch(PAGE_KEYS);
   const s = await readSnapshot();
   if (!s) return null;
@@ -35,7 +32,7 @@ export const loadView = cache(async () => {
   // Chave do resumo guardado: cada visão tem o seu.
   const scope = !split ? "one" : mine ? "mine" : "all";
   return { s, cards, split, people, mine, scope, view: mine ? onlyMine(s, cards) : s };
-});
+}));
 
 export type Loaded = NonNullable<Awaited<ReturnType<typeof loadView>>>;
 

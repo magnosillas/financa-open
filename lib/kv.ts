@@ -1,13 +1,15 @@
 import "server-only";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { cache } from "react";
 import { neon } from "@neondatabase/serverless";
 import { DATA_DIR } from "./config";
 import { assertAllowed } from "./accounts";
-import { decrypt, encrypt } from "./crypto";
+import { decryptBytes, encrypt } from "./crypto";
 import { dataKey, Locked } from "./dk";
 import { openWith, sealWith } from "./keywrap";
+import { pack, packed, unpack } from "./pack";
 import { tenant } from "./tenant";
 
 /**
@@ -26,7 +28,10 @@ async function scope(): Promise<string> {
 
 // shortcut: tabela criada no primeiro uso, sem migrations; criar uma pasta de migrations se o esquema crescer.
 let ready: Promise<unknown> | null = null;
-const table = () => (ready ??= init());
+const table = () => (ready ??= init().catch((e) => {
+  ready = null; // banco fora (ex.: cota): a próxima tentativa recomeça, em vez de a instância falhar para sempre
+  throw e;
+}));
 /**
  * Leitura não espera o init(): ele só cria a tabela (que já existe) e faz migrações de uma vez só, mas varre a tabela
  * inteira e custava ~1 s no primeiro acesso de cada instância fria. Começa em segundo plano; só quando a tabela ainda
@@ -53,7 +58,7 @@ async function init() {
   // Os dados de antes dos tenants ("default") passam para o primeiro administrador (ADMIN_EMAILS), uma vez e só se ele ainda não tiver dados.
   const admin = process.env.ADMIN_EMAILS?.split(",")[0]?.trim().toLowerCase();
   if (canEncrypt()) {
-    const rows = await sql!`select tenant, key, value from kv where value not like 'enc_:%'`;
+    const rows = await sql!`select tenant, key, value from kv where left(value, 5) not in ('enc1:', 'enc2:')`;
     // "and value = antigo": se outra instância gravou um valor novo nesse meio tempo, não o sobrescreve.
     for (const r of rows) await sql!`update kv set value = ${sealServer(r.value as string)} where tenant = ${r.tenant as string} and key = ${r.key as string} and value = ${r.value as string}`;
   }
@@ -65,6 +70,7 @@ async function init() {
  * - "enc1:" chave do servidor (SECRETS_KEY): protege contra vazamento do banco, mas quem administra o servidor tem a chave.
  * - "enc2:" chave pessoal (lib/keywrap.ts): só a pessoa abre; vale para quem criou a senha (cofre em "vault.json").
  * Valores sem prefixo continuam legíveis e são regravados na migração de init(). Sem SECRETS_KEY grava em texto puro.
+ * O texto vai compactado (lib/pack.ts) antes de criptografar; os valores antigos, sem compactar, continuam abrindo.
  * Nos arquivos do PC não há criptografia: são do próprio dono, em disco dele.
  */
 const PREFIX = "enc1:";
@@ -73,8 +79,8 @@ const PREFIX2 = "enc2:";
 export const VAULT_KEY = "vault.json";
 export const hasDb = !!sql;
 const canEncrypt = () => Buffer.from(process.env.SECRETS_KEY ?? "", "base64").length === 32;
-const sealServer = (v: string) => (canEncrypt() ? PREFIX + encrypt(v) : v);
-const openServer = (v: string) => (v.startsWith(PREFIX) ? decrypt(v.slice(PREFIX.length)) : v);
+const sealServer = (v: string) => (canEncrypt() ? PREFIX + encrypt(pack(v)) : v);
+const openServer = (v: string) => (v.startsWith(PREFIX) ? decryptBytes(v.slice(PREFIX.length)) : Buffer.from(v, "utf8"));
 
 const yes = new Set<string>();
 const no = new Map<string, number>();
@@ -92,18 +98,19 @@ async function seal(t: string, key: string, v: string): Promise<string> {
   if (key === VAULT_KEY || t === "_system" || !(await hasVault(t))) return sealServer(v);
   const dk = await dataKey();
   if (!dk) throw new Locked();
-  return PREFIX2 + sealWith(dk, v);
+  return PREFIX2 + sealWith(dk, pack(v));
 }
-async function open(v: string): Promise<string> {
+async function openBytes(v: string): Promise<Buffer> {
   if (!v.startsWith(PREFIX2)) return openServer(v);
   const dk = await dataKey();
   if (!dk) throw new Locked();
   try {
-    return openWith(dk, v.slice(PREFIX2.length)).toString("utf8");
+    return openWith(dk, v.slice(PREFIX2.length));
   } catch {
     throw new Locked();
   }
 }
+const open = async (v: string) => unpack(await openBytes(v));
 
 /** Passa para a chave pessoal tudo o que a pessoa já tinha (e o que sobrou do servidor). Devolve quantos valores trocou. */
 export async function kvMigrateToKey(dk: Buffer): Promise<number> {
@@ -111,7 +118,7 @@ export async function kvMigrateToKey(dk: Buffer): Promise<number> {
   const t = await scope();
   await table();
   const rows = await sql`select key, value from kv where tenant = ${t} and key <> ${VAULT_KEY} and value not like 'enc2:%'`;
-  for (const r of rows) await sql`update kv set value = ${PREFIX2 + sealWith(dk, openServer(r.value as string))} where tenant = ${t} and key = ${r.key as string} and value = ${r.value as string}`;
+  for (const r of rows) await sql`update kv set value = ${PREFIX2 + sealWith(dk, pack(unpack(openServer(r.value as string))))} where tenant = ${t} and key = ${r.key as string} and value = ${r.value as string}`;
   return rows.length;
 }
 
@@ -119,39 +126,119 @@ export async function kvMigrateToKey(dk: Buffer): Promise<number> {
 const file = (t: string, key: string) => path.join(DATA_DIR, ...(t === "default" ? [] : ["tenants", encodeURIComponent(t)]), key);
 
 /**
- * Memória de UMA requisição (React.cache): a mesma chave não vai duas vezes ao banco nem é aberta (descriptografada)
- * duas vezes. Antes, o layout e a página liam e processavam o snapshot cada um por si. Fora de uma renderização
- * (cron, rotas de API) cada chamada recebe um mapa novo, então não há dado velho. kvPut/kvDelete limpam a chave.
+ * Memória de UMA requisição: a mesma chave não vai duas vezes ao banco nem é aberta (descriptografada) duas vezes.
+ * Numa renderização vale a do React (cache), dividida entre o layout e a página. Fora dela (rotas de API, ações, cron) o
+ * React não guarda nada: quem lê várias chaves roda dentro de kvRequest(). kvPut/kvDelete limpam a chave.
  */
-type Memo = { raw: Map<string, Promise<string | null>>; opened: Map<string, Promise<string | null>>; queries: number; ms: number };
-const memo = cache((): Memo => ({ raw: new Map(), opened: new Map(), queries: 0, ms: 0 }));
-/** Quantas idas ao banco esta requisição já fez (vai para o log de desempenho). */
-export const queryCount = () => memo().queries;
-/** Quanto tempo (ms) essas idas ao banco levaram, contando a criação da tabela no primeiro uso da instância. */
-export const queryMs = () => memo().ms;
+type Memo = {
+  raw: Map<string, Promise<string | null>>; opened: Map<string, Promise<string | null>>;
+  /** Versão de cada linha: `seen` a do valor que foi lido, `versions` a que o banco informou por último. */
+  seen: Map<string, string>; versions: Map<string, string>;
+  queries: number; ms: number; bytes: number;
+};
+const newMemo = (): Memo => ({ raw: new Map(), opened: new Map(), seen: new Map(), versions: new Map(), queries: 0, ms: 0, bytes: 0 });
+const rendering = cache(newMemo);
+const request = new AsyncLocalStorage<Memo>();
+const memo = () => request.getStore() ?? rendering();
+/** Roda `fn` com uma memória só dela. Dentro de uma renderização (ou de outro kvRequest) aproveita a que já existe. */
+export const kvRequest = <T>(fn: () => Promise<T>): Promise<T> => (request.getStore() || rendering() === rendering() ? fn() : request.run(newMemo(), fn));
+/** O que esta requisição já pediu ao banco: idas, tempo e KB de valores recebidos (vai para o log de desempenho). */
+export const kvStats = () => {
+  const m = memo();
+  return `consultas=${m.queries} banco=${m.ms}ms kb=${(m.bytes / 1024).toFixed(1)}`;
+};
 const mk = (t: string, key: string) => `${t}\u0000${key}`;
 const forget = (t: string, key: string) => {
   const m = memo();
-  m.raw.delete(mk(t, key));
-  m.opened.delete(mk(t, key));
+  for (const x of [m.raw, m.opened, m.seen, m.versions]) x.delete(mk(t, key));
 };
 
-/** Busca de uma vez várias chaves (uma ida ao banco em vez de uma por chave) e guarda na memória da requisição. */
-export async function kvPrefetch(keys: string[]): Promise<void> {
+/**
+ * Últimos valores vistos por esta instância, do jeito que estão no banco (criptografados). Toda leitura continua indo ao
+ * banco, mas leva a versão que já tem: o valor só volta se a linha mudou. Assim nunca há dado velho, e o snapshot
+ * (o grosso da transferência) desce uma vez por instância e não uma vez por página.
+ */
+type Held = { rows: Map<string, { ver: string; value: string }>; size: number };
+// No globalThis porque o Next carrega este arquivo uma vez para as páginas e outra para as rotas de API.
+const shared = ((globalThis as { __kvHeld?: Held }).__kvHeld ??= { rows: new Map(), size: 0 });
+const held = shared.rows;
+const HELD_MAX = 32 * 1024 * 1024;
+const drop = (id: string) => {
+  shared.size -= held.get(id)?.value.length ?? 0;
+  held.delete(id);
+};
+function hold(id: string, ver: string, value: string) {
+  drop(id);
+  if (value.length > HELD_MAX / 4 || !value.startsWith("enc")) return; // texto puro (sem SECRETS_KEY) não fica na memória
+  held.set(id, { ver, value });
+  shared.size += value.length;
+  for (const old of held.keys()) {
+    if (shared.size <= HELD_MAX) break;
+    drop(old); // o Map guarda a ordem de uso: sai o mais antigo
+  }
+}
+
+/** Uma ida ao banco: o valor de `keys` e só a versão de `versionsOf`. A versão muda a cada gravação da linha, inclusive ao trocar a chave de criptografia. */
+async function fetchRows(t: string, keys: string[], versionsOf: string[] = []): Promise<Map<string, string>> {
+  const m = memo();
+  const have = keys.map((k) => held.get(mk(t, k)));
+  const all = [...keys, ...versionsOf];
+  // "=" nunca é uma versão: marca quem só quer a versão.
+  const known = [...have.map((h) => h?.ver ?? ""), ...versionsOf.map(() => "=")];
+  const t0 = Date.now();
+  m.queries++;
+  const rows = await read(t, () => sql!`
+    select k.key, k.ver, case when n.ver = '=' or n.ver = k.ver then null else k.value end as value
+    from (select key, value, xmin::text || '/' || extract(epoch from updated_at)::text as ver from kv where tenant = ${t} and key = any(${all})) k
+    join unnest(${all}::text[], ${known}::text[]) as n(key, ver) on n.key = k.key`);
+  m.ms += Date.now() - t0;
+  const out = new Map<string, string>();
+  for (const k of all) m.versions.set(mk(t, k), ""); // sem linha: a chave não existe
+  for (const r of rows) {
+    const key = r.key as string, ver = r.ver as string, id = mk(t, key);
+    m.versions.set(id, ver);
+    const i = keys.indexOf(key);
+    if (i < 0) continue;
+    const value = (r.value as string | null) ?? have[i]!.value;
+    m.bytes += (r.value as string | null)?.length ?? 0;
+    hold(id, ver, value);
+    m.seen.set(id, ver);
+    out.set(key, value);
+  }
+  for (const k of keys) if (!out.has(k)) drop(mk(t, k)), m.seen.set(mk(t, k), "");
+  return out;
+}
+
+/** Busca de uma vez várias chaves (uma ida ao banco em vez de uma por chave) e guarda na memória da requisição. De `versionsOf` vem só a versão. */
+export async function kvPrefetch(keys: string[], versionsOf: string[] = []): Promise<void> {
   if (!sql) return;
   const t = await scope();
   const m = memo();
   const need = keys.filter((k) => !m.raw.has(mk(t, k)));
-  if (!need.length) return;
-  const q = (async () => {
-    const t0 = Date.now();
-    m.queries++;
-    const rows = await read(t, () => sql`select key, value from kv where tenant = ${t} and key = any(${need})`);
-    m.ms += Date.now() - t0;
-    return new Map(rows.map((r) => [r.key as string, r.value as string]));
-  })();
-  for (const k of need) m.raw.set(mk(t, k), q.then((r) => r.get(k) ?? null));
+  const vers = versionsOf.filter((k) => !need.includes(k) && !m.versions.has(mk(t, k)));
+  if (!need.length && !vers.length) return;
+  const q = fetchRows(t, need, vers);
+  for (const k of need) {
+    const one = q.then((r) => r.get(k) ?? null);
+    one.catch(() => {});
+    m.raw.set(mk(t, k), one);
+  }
   await q.catch(() => {}); // o erro aparece em quem ler a chave
+}
+
+/** Impressão digital do estado atual dessas chaves, sem baixar os valores. Muda se qualquer uma for gravada, criada ou apagada. */
+export async function kvVersions(keys: string[]): Promise<string> {
+  await kvPrefetch([], keys);
+  const t = await scope();
+  const m = memo();
+  if (keys.some((k) => !m.versions.has(mk(t, k)))) throw new Error("Não consegui ler o banco.");
+  return keys.map((k) => m.versions.get(mk(t, k))).join("|");
+}
+/** A mesma impressão digital, mas dos valores que esta requisição de fato leu; null se faltou ler alguma. */
+export async function kvSeen(keys: string[]): Promise<string | null> {
+  const t = await scope();
+  const m = memo();
+  return keys.every((k) => m.seen.has(mk(t, k))) ? keys.map((k) => m.seen.get(mk(t, k))).join("|") : null;
 }
 
 export async function kvGet(key: string): Promise<string | null> {
@@ -162,16 +249,7 @@ export async function kvGet(key: string): Promise<string | null> {
     let out = m.opened.get(id);
     if (!out) {
       let raw = m.raw.get(id);
-      if (!raw) {
-        raw = (async () => {
-          const t0 = Date.now();
-          m.queries++;
-          const r = await read(t, () => sql`select value from kv where tenant = ${t} and key = ${key}`);
-          m.ms += Date.now() - t0;
-          return (r[0]?.value as string | undefined) ?? null;
-        })();
-        m.raw.set(id, raw);
-      }
+      if (!raw) m.raw.set(id, (raw = fetchRows(t, [key]).then((r) => r.get(key) ?? null)));
       out = raw.then((v) => (v === null ? null : open(v)));
       m.opened.set(id, out);
       out.catch(() => m.opened.delete(id)); // erro (ex.: cofre trancado) não fica guardado
@@ -191,8 +269,11 @@ export async function kvPut(key: string, value: string): Promise<void> {
   forget(t, key);
   if (sql) {
     await table();
-    await sql`insert into kv (tenant, key, value) values (${t}, ${key}, ${await seal(t, key, value)}) on conflict (tenant, key) do update set value = excluded.value, updated_at = now()`;
+    const sealed = await seal(t, key, value);
+    const [r] = await sql`insert into kv (tenant, key, value) values (${t}, ${key}, ${sealed}) on conflict (tenant, key) do update set value = excluded.value, updated_at = now()
+      returning xmin::text || '/' || extract(epoch from updated_at)::text as ver`;
     forget(t, key);
+    hold(mk(t, key), r.ver as string, sealed); // quem ler em seguida não baixa de volta o que acabou de subir
     if (key === VAULT_KEY) yes.add(t);
     return;
   }
@@ -202,12 +283,40 @@ export async function kvPut(key: string, value: string): Promise<void> {
   await fs.rename(tmp, file(t, key));
 }
 
+/** Regrava compactado um valor grande de antes da compactação. Não muda o conteúdo: confere que abre igual e só troca se ninguém gravou nesse meio tempo. */
+export async function kvRepack(key: string): Promise<boolean> {
+  if (!sql) return false;
+  const t = await scope();
+  const old = (await fetchRows(t, [key])).get(key);
+  const ver = held.get(mk(t, key))?.ver;
+  if (!old || !ver || !old.startsWith("enc")) return false;
+  const bytes = await openBytes(old);
+  if (packed(bytes) || !packed(pack(bytes.toString("utf8")))) return false;
+  const text = bytes.toString("utf8");
+  const next = await seal(t, key, text);
+  if ((await open(next)) !== text) return false;
+  const done = await sql`update kv set value = ${next} where tenant = ${t} and key = ${key} and xmin::text || '/' || extract(epoch from updated_at)::text = ${ver}`.then(() => true);
+  forget(t, key);
+  return done;
+}
+
+/** Quando a chave foi gravada pela última vez, sem baixar nem abrir o valor. */
+export async function kvUpdatedAt(key: string): Promise<Date | null> {
+  const t = await scope();
+  if (sql) {
+    const r = await read(t, () => sql!`select extract(epoch from updated_at)::float8 as at from kv where tenant = ${t} and key = ${key}`);
+    return r[0] ? new Date(Number(r[0].at) * 1000) : null;
+  }
+  return fs.stat(file(t, key)).then((x) => x.mtime, () => null);
+}
+
 export async function kvDelete(key: string): Promise<void> {
   const t = await scope();
   if (sql) {
     await table();
     await sql`delete from kv where tenant = ${t} and key = ${key}`;
     forget(t, key);
+    drop(mk(t, key));
   } else await fs.rm(file(t, key), { force: true });
 }
 
@@ -243,14 +352,15 @@ async function kvKeys(): Promise<string[]> {
   return walk(file(t, "").replace(/[\\/]$/, ""), "");
 }
 
-/** Chaves que não saem na exportação: o cofre (só serve ao app) e os segredos criptografados com a chave do servidor (credenciais da Pluggy e token do widget, ambos ".enc"). */
-const NOT_EXPORTED = (k: string) => k === VAULT_KEY || k.endsWith(".enc");
+/** Chaves que não saem na exportação: o cofre (só serve ao app) e os segredos criptografados com a chave do servidor (credenciais da Pluggy e token do widget, ambos ".enc"). Os "-cache.json" são contas prontas, refeitas sozinhas. */
+const NOT_EXPORTED = (k: string) => k === VAULT_KEY || k.endsWith(".enc") || k.endsWith("-cache.json");
 
 /** Tudo o que o app guarda desta pessoa, já aberto (precisa da chave pessoal destravada). Serve ao "exportar meus dados". */
 export async function kvExport(): Promise<Record<string, unknown>> {
   const out: Record<string, unknown> = {};
-  for (const k of await kvKeys()) {
-    if (NOT_EXPORTED(k)) continue;
+  const keys = (await kvKeys()).filter((k) => !NOT_EXPORTED(k));
+  await kvPrefetch(keys);
+  for (const k of keys) {
     const v = await kvGet(k);
     if (v === null) continue;
     try { out[k] = JSON.parse(v); } catch { out[k] = v; }
@@ -267,8 +377,9 @@ export async function kvPurgeTenant(t: string): Promise<void> {
   if (sql) {
     await table();
     await sql`delete from kv where tenant = ${t}`;
-    memo().raw.clear();
-    memo().opened.clear();
+    const m = memo();
+    for (const x of [m.raw, m.opened, m.seen, m.versions]) x.clear();
+    for (const id of [...held.keys()]) if (id.startsWith(mk(t, ""))) drop(id);
     yes.delete(t);
     no.delete(t);
     return;

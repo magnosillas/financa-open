@@ -16,17 +16,18 @@ export default function SyncButton({ syncedAt, bankDates }: { syncedAt: number |
   useEffect(() => {
     if (!autoStarted && syncedAt && Date.now() - syncedAt > STALE) {
       autoStarted = true;
-      call();
+      call(true);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  async function call() {
+  async function call(auto = false) {
     setBusy(true);
     try {
-      const r = await fetch(`/api/sync`, { method: "POST" });
+      const r = await fetch(`/api/sync${auto ? "?auto=1" : ""}`, { method: "POST" });
       const j = await r.json();
       if (!r.ok) throw new Error(j.error ?? r.statusText);
+      if (j.unchanged) return; // nenhum banco renovou: a tela já está em dia
       if (j.errors?.length) toast(`Sincronizado com ${j.errors.length} aviso(s)`, true);
       else toast(`Sincronizado: ${j.transactions} transações`);
       router.refresh();

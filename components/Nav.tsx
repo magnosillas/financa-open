@@ -37,28 +37,26 @@ const setCookie = (k: string, v: string) => (document.cookie = `${k}=${v}; path=
 
 export default function Nav({ mini, alerts, hidden, light, syncedAt, bankDates }: Props) {
   const path = usePathname();
-  const router = useRouter();
   const mes = useSearchParams().get("mes");
   const [more, setMore] = useState(false);
-  // Tema e menu mudam na hora no navegador; o servidor só é avisado em segundo plano (útil para a próxima carga).
-  const [, bg] = useTransition();
+  // Tema e menu mudam só no navegador; o servidor lê os cookies na próxima carga, sem refazer a página agora.
   const [lightNow, setLight] = useState(light);
   const [miniNow, setMini] = useState(mini);
   useEffect(() => setLight(light), [light]);
   useEffect(() => setMini(mini), [mini]);
+  // A cor da barra do celular volta à da última carga ao trocar de tela: acerta de novo.
+  useEffect(() => document.querySelector('meta[name="theme-color"]')?.setAttribute("content", lightNow ? "#f6f6f7" : "#141415"), [lightNow, path]);
   const toggleTheme = () => {
     const next = !lightNow;
     setLight(next);
     document.documentElement.dataset.theme = next ? "light" : "dark";
     setCookie("theme", next ? "light" : "dark");
-    bg(() => router.refresh());
   };
   const toggleNav = () => {
     const next = !miniNow;
     setMini(next);
     document.querySelector(".shell")?.setAttribute("data-mini", String(next));
     setCookie("nav", next ? "mini" : "full");
-    bg(() => router.refresh());
   };
   const href = (p: string) => (mes ? `${p}?mes=${mes}` : p);
   const badge = alerts > 0 && <span className="badge" aria-label={`${alerts} avisos neste mês`}>{alerts}</span>;
