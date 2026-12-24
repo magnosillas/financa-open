@@ -1,12 +1,11 @@
 import type { NextConfig } from "next";
 
-// Diretivas que não quebram nada e valem já: sem iframe de terceiros, sem <base>/<object>, formulários só para o próprio site.
-const CSP_BASE = "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'";
-// Política completa: em modo "só relatar" até ser validada no navegador (Pluggy Connect, PWA e push usam origens extras).
-// Quando o console do navegador não mostrar mais violações, troque a chave por "Content-Security-Policy".
-const CSP_FULL = [
+// Só o próprio site e a Pluggy (janela de conectar banco) carregam código, telas e dados. Sem iframe de terceiros, <base> ou <object>.
+// 'unsafe-inline' em script-src: o Next põe scripts dentro da página; sem ele seria preciso um nonce por pedido.
+const CSP = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' https://*.pluggy.ai",
+  // O modo de desenvolvimento do React usa eval; em produção não.
+  `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""} https://*.pluggy.ai`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https:",
   "font-src 'self' data:",
@@ -14,6 +13,10 @@ const CSP_FULL = [
   "frame-src https://*.pluggy.ai",
   "worker-src 'self'",
   "manifest-src 'self'",
+  "frame-ancestors 'none'",
+  "base-uri 'self'",
+  "object-src 'none'",
+  "form-action 'self'",
 ].join("; ");
 
 const nextConfig: NextConfig = {
@@ -27,8 +30,7 @@ const nextConfig: NextConfig = {
         { key: "X-Frame-Options", value: "DENY" },
         { key: "Referrer-Policy", value: "same-origin" },
         { key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" },
-        { key: "Content-Security-Policy", value: CSP_BASE },
-        { key: "Content-Security-Policy-Report-Only", value: CSP_FULL },
+        { key: "Content-Security-Policy", value: CSP },
         { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
       ],
     }];
