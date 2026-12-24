@@ -148,9 +148,13 @@ td .go { text-decoration: underline; text-decoration-color: var(--line); text-un
 .bubble.sm { width: 28px; height: 28px; border-radius: 8px; }
 
 /* gráficos */
-.chart { width: 100%; }
-.chart text { fill: var(--muted); font-size: 12px; }
-.tip { padding: 8px 12px; border-radius: var(--r-control); background: var(--panel2); color: var(--text); box-shadow: var(--shadow); font-size: 13px; }
+.chart { position: relative; width: 100%; touch-action: pan-y; }
+.chart svg { display: block; }
+.chart .bar, .chart .band, .chart .tick { position: absolute; }
+.chart .band { background: var(--panel2); }
+.chart .tick { bottom: 0; transform: translateX(-50%); color: var(--muted); font-size: 12px; line-height: 18px; white-space: nowrap; }
+.chart .tick.first, .chart .tick.last { transform: none; left: 0; } .chart .tick.last { left: auto; right: 0; }
+.tip { position: absolute; z-index: 2; pointer-events: none; width: max-content; max-width: 220px; padding: 8px 12px; border-radius: var(--r-control); background: var(--panel2); color: var(--text); box-shadow: var(--shadow); font-size: 13px; }
 .tip div { display: flex; align-items: center; gap: 8px; }
 .donut { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: var(--s5); align-items: center; }
 .legend a, .legend > div { display: flex; align-items: center; gap: var(--s2); padding: 4px 8px; border-radius: 8px; }
