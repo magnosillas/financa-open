@@ -1,6 +1,7 @@
 import type { Snapshot } from "./types";
 
-const day = (d: unknown) => String(d).slice(0, 10);
+// Vindo direto da Pluggy é Date; lido do arquivo é texto.
+const day = (d: unknown) => String(d instanceof Date ? d.toISOString() : d).slice(0, 10);
 
 /**
  * Traz do snapshot anterior o que já saiu do período que a Pluggy devolve (12 meses).
