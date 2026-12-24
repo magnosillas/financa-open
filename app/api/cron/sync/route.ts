@@ -1,4 +1,5 @@
 import { allTenants } from "@/lib/accounts";
+import { mailBackup } from "@/lib/mailBackup";
 import { mailAlerts } from "@/lib/notify";
 import { kvRequest } from "@/lib/kv";
 import { syncAll } from "@/lib/sync";
@@ -18,7 +19,7 @@ export async function GET(req: Request) {
     out[t] = await withTenant(t, () => kvRequest(async () => {
       // Dados com senha própria: o servidor não tem a chave, então só atualizam quando a pessoa abre o app (ou o app do celular pede).
       const st = await vaultStatus().catch(() => "off");
-      if (st === "locked" || st === "setup") return { skipped: "dados protegidos por senha" };
+      if (st === "locked" || st === "setup") return { skipped: "dados protegidos por senha", backup: await mailBackup().catch((e: Error) => e.message) }; // a cópia vai trancada, não precisa da chave
       let result: Record<string, unknown>;
       try {
         const s = await syncAll({ ifChanged: true });

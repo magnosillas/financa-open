@@ -2,7 +2,7 @@ import { revalidatePath } from "next/cache";
 import { me } from "@/lib/accounts";
 import { Locked } from "@/lib/dk";
 import { kvExport, kvRequest } from "@/lib/kv";
-import { unzipBackup } from "@/lib/backup";
+import { openLocked, unzipBackup } from "@/lib/backup";
 import { restore } from "@/lib/restore";
 
 export const dynamic = "force-dynamic";
@@ -26,7 +26,10 @@ export async function POST(req: Request) {
   if (!who.allowed) return new Response("Sem acesso.", { status: 403 });
   if (req.headers.get("content-type") !== "application/gzip" || !["same-origin", null].includes(req.headers.get("sec-fetch-site"))) return new Response("Pedido inválido.", { status: 400 });
   try {
-    const raw = unzipBackup(Buffer.from(await req.arrayBuffer()));
+    let raw = unzipBackup(Buffer.from(await req.arrayBuffer()));
+    // Cópia trancada: a senha vem junto, no corpo.
+    const sent = raw.startsWith('{"locked":') ? JSON.parse(raw) : null;
+    if (sent) raw = await openLocked(sent.locked, String(sent.secret ?? ""));
     await kvRequest(() => restore(raw));
     revalidatePath("/", "layout");
     return new Response(null, { status: 204 });
