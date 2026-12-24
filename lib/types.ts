@@ -43,6 +43,11 @@ export type Snapshot = {
   groups?: Group[];
   /** O que o usuário marcou nos recorrentes; não vai para o arquivo do snapshot. */
   recurring?: RecurringMarks;
+  /**
+   * Conta que voltou com outro id e menos histórico do que o app já tinha (lib/reconnect.ts): antes deste dia vale o que
+   * estava guardado, mesmo dentro do período que a Pluggy devolve.
+   */
+  since?: Record<string, string>;
   /** Erros parciais (ex.: um item falhou, os outros não) */
   errors: string[];
 };

@@ -2,7 +2,7 @@ import "server-only";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { DATA_DIR } from "./config";
-import { kvGet, kvPrefetch, kvPut, kvRequest } from "./kv";
+import { kvDelete, kvGet, kvPrefetch, kvPut, kvRequest } from "./kv";
 import { overview, today } from "./analytics";
 import { GROUPS, type Group, type Words } from "./categories";
 import defaultWords from "./keywords.json";
@@ -14,6 +14,7 @@ import { ALONE, checkPeople, isSplit, ownersIn, ownersOut, withOwners, type Peop
 import type { RecurringMarks } from "./recurring";
 import type { Budgets } from "./budgets";
 import type { Goal } from "./goals";
+import { EMPTY, moveMarks, type Archive } from "./reconnect";
 import type { InvestGroupRules } from "./portfolio";
 import type { Cards, Snapshot } from "./types";
 
@@ -107,6 +108,28 @@ async function readJson<T>(name: string, empty: T): Promise<T> {
 const writeJson = (name: string, value: unknown) => kvPut(name, JSON.stringify(value, null, 2));
 
 export const writeSnapshot = (s: Snapshot) => kvPut("snapshot.json", JSON.stringify(s));
+
+/** Histórico das contas que saíram, à espera de voltarem (lib/reconnect.ts). */
+export const readArchive = () => readJson<Archive>("archive.json", EMPTY);
+export const writeArchive = (a: Archive | null) => (a ? kvPut("archive.json", JSON.stringify(a)) : kvDelete("archive.json"));
+
+/** A conta voltou com outro id: os extratos importados dela passam para o novo. */
+export async function moveAccounts(moved: Map<string, string>): Promise<void> {
+  if (!moved.size) return;
+  const all = await readStatements();
+  if (!all.some((x) => x.accountId && moved.has(x.accountId))) return;
+  await writeJson("ofx.json", all.map((x) => (x.accountId && moved.has(x.accountId) ? { ...x, accountId: moved.get(x.accountId) } : x)));
+}
+/** Lançamentos que trocaram de id: a categoria e o dono marcados neles vão junto. */
+export async function moveTransactions(ids: Map<string, string>): Promise<void> {
+  if (!ids.size) return;
+  const rules = await readRules();
+  const category = moveMarks(rules.overrides, ids);
+  if (category) await writeRules({ ...rules, overrides: category });
+  const owners = await readJson<Owners>("owners.json", { overrides: {}, rules: [] });
+  const owner = moveMarks(owners.overrides, ids);
+  if (owner) await writeJson("owners.json", { ...owners, overrides: owner });
+}
 
 export const readPeople = () => readJson<People>("people.json", ALONE);
 export const writePeople = async (p: People) => writeJson("people.json", checkPeople(p));
