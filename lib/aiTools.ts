@@ -46,11 +46,11 @@ export const TOOLS = [
     type: "function",
     function: {
       name: "guardado_por_mes",
-      description: "Quanto o usuário guardou e retirou de caixinhas, cofrinhos, reservas e aplicações: por mês, média, por nome e saldo atual. Use para toda pergunta sobre guardar, juntar, poupar ou investir.",
+      description: "Quanto o usuário guardou e retirou de caixinhas, cofrinhos, reservas e aplicações: por mês, média, por nome e saldo atual; com meses=1, também cada movimento. Use para toda pergunta sobre guardar, juntar, poupar ou investir.",
       parameters: {
         type: "object",
         properties: {
-          meses: { type: "integer", description: "Quantos meses (padrão 6, máx. 24)" },
+          meses: { type: "integer", description: "Quantos meses (padrão 6, máx. 24). Use 1 só se pedirem um mês específico ou a lista de movimentos; \"quanto guardo por mês\" é o padrão" },
           ate: { type: "string", description: "Último mês AAAA-MM; sem ele, o atual" },
           nome: { type: "string", description: "Só se pedirem uma caixinha específica: parte do nome dela" },
         },

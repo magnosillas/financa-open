@@ -1,4 +1,4 @@
-import { addMonths, brl, cardIds, countedTx, isInternal, monthKey, savingsBoxes, today, txName } from "./analytics";
+import { accountLabel, addMonths, brl, cardIds, countedTx, isInternal, monthKey, savingsBoxes, today, txName } from "./analytics";
 import { RESERVE } from "./transfers";
 import type { Snapshot, Transaction } from "./types";
 
@@ -18,7 +18,7 @@ function direction(t: Transaction): { into: boolean; said: boolean } {
   return { into: t.type === "DEBIT", said: false };
 }
 
-export type Move = { month: string; name: string; into: boolean; amount: number };
+export type Move = { day: string; month: string; accountId: string; name: string; into: boolean; amount: number };
 
 export function savingsMoves(s: Snapshot): Move[] {
   const cards = cardIds(s);
@@ -37,7 +37,7 @@ export function savingsMoves(s: Snapshot): Move[] {
       n[t.type === "DEBIT" ? "debit" : "credit"]++;
       if (Math.max(n.debit, n.credit) === before) continue;
     }
-    out.push({ month: monthKey(t.date), name: txName(t), into, amount });
+    out.push({ day: String(t.date).slice(0, 10), month: monthKey(t.date), accountId: t.accountId, name: txName(t), into, amount });
   }
   return out;
 }
@@ -65,7 +65,9 @@ export function savingsReport(s: Snapshot, { months = 6, until = today().slice(0
     for (const k of keys) lines.push(line(k === now ? `${k} (mês em andamento)` : k, moves.filter((m) => m.month === k)));
     lines.push(line("Total do período", moves));
     const closed = keys.filter((k) => k !== now);
-    if (closed.length) lines.push(`- Média guardada por mês, sem o mês em andamento: ${brl(sum(moves.filter((m) => m.month !== now), true) / closed.length)}`);
+    // Quem guarda e retira no mesmo mês não juntou: a média que responde "quanto eu guardo" é a líquida.
+    const past = moves.filter((m) => m.month !== now);
+    if (closed.length) lines.push(`- Média por mês, sem o mês em andamento: líquido ${brl((sum(past, true) - sum(past, false)) / closed.length)} (o que ficou guardado de fato); só depósitos, sem descontar retiradas, ${brl(sum(past, true) / closed.length)}`);
     if (names) {
       const by = new Map<string, Move[]>();
       for (const m of moves) by.set(m.name, [...(by.get(m.name) ?? []), m]);
@@ -73,6 +75,14 @@ export function savingsReport(s: Snapshot, { months = 6, until = today().slice(0
       lines.push("Por nome no extrato (o banco nem sempre diz qual caixinha; aplicação em RDB também pode ser caixinha):");
       for (const [name, list] of top.slice(0, 8)) lines.push(line(name, list));
       if (top.length > 8) lines.push(`- e mais ${top.length - 8} nomes, já dentro do total`);
+    }
+    // Um mês só: lista cada movimento, para conferir com o extrato do banco.
+    if (names && keys.length === 1) {
+      const acc = new Map(s.accounts.map((a) => [a.id, a]));
+      const list = [...moves].sort((a, b) => a.day.localeCompare(b.day));
+      lines.push("Movimentos do mês:");
+      for (const m of list.slice(0, 30)) lines.push(`- ${m.day} | ${m.into ? "guardou" : "retirou"} ${brl(m.amount)} | ${m.name} | ${accountLabel(acc.get(m.accountId))}`);
+      if (list.length > 30) lines.push(`- e mais ${list.length - 30}, já dentro do total`);
     }
   } else lines.push(`Nenhum movimento de caixinha, cofrinho, reserva ou aplicação no extrato${keys.length ? ` de ${keys[0]} a ${end}` : ""}.`);
 
