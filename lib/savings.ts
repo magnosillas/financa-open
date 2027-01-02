@@ -27,6 +27,8 @@ export function savingsMoves(s: Snapshot): Move[] {
   for (const t of countedTx(s)) {
     if (cards.has(t.accountId) || !isInternal(t) || !RESERVE.test(`${t.category ?? ""} ${t.description ?? ""}`)) continue;
     const { into, said } = direction(t);
+    // Boleto que o banco classificou como investimento, sem dizer que é aplicação nem reserva: é pagamento, não dinheiro guardado.
+    if (!said && t.operationType === "BOLETO") continue;
     const amount = Math.abs(t.amount);
     const move: Move = { day: String(t.date).slice(0, 10), month: monthKey(t.date), accountId: t.accountId, name: txName(t), into, amount };
     if (said) {
