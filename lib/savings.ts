@@ -22,22 +22,27 @@ export type Move = { day: string; month: string; accountId: string; name: string
 
 export function savingsMoves(s: Snapshot): Move[] {
   const cards = cardIds(s);
-  const legs = new Map<string, { debit: number; credit: number }>();
+  const legs = new Map<string, { debit: number; credit: number; moves: Move[] }>();
   const out: Move[] = [];
   for (const t of countedTx(s)) {
     if (cards.has(t.accountId) || !isInternal(t) || !RESERVE.test(`${t.category ?? ""} ${t.description ?? ""}`)) continue;
     const { into, said } = direction(t);
     const amount = Math.abs(t.amount);
+    const move: Move = { day: String(t.date).slice(0, 10), month: monthKey(t.date), accountId: t.accountId, name: txName(t), into, amount };
     if (said) {
-      // O mesmo movimento pode vir com as duas pontas (saiu do saldo, entrou na reserva): conta uma vez só.
-      const key = [t.accountId, String(t.date).slice(0, 10), amount.toFixed(2), plain(txName(t))].join("|");
-      const n = legs.get(key) ?? { debit: 0, credit: 0 };
+      // O mesmo movimento pode vir com as duas pontas, uma com o nome da caixinha ("Dinheiro retirado Viagem") e outra sem
+      // ("Dinheiro retirado"), em sinais opostos: conta uma vez só e fica com o nome mais completo.
+      const key = [move.accountId, move.day, amount.toFixed(2), into].join("|");
+      const n = legs.get(key) ?? { debit: 0, credit: 0, moves: [] };
       legs.set(key, n);
-      const before = Math.max(n.debit, n.credit);
-      n[t.type === "DEBIT" ? "debit" : "credit"]++;
-      if (Math.max(n.debit, n.credit) === before) continue;
+      const pair = n.moves[n[t.type === "DEBIT" ? "debit" : "credit"]++];
+      if (pair) {
+        if (move.name.length > pair.name.length) pair.name = move.name;
+        continue;
+      }
+      n.moves.push(move);
     }
-    out.push({ day: String(t.date).slice(0, 10), month: monthKey(t.date), accountId: t.accountId, name: txName(t), into, amount });
+    out.push(move);
   }
   return out;
 }
