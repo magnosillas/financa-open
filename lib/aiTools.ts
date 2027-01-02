@@ -2,6 +2,7 @@ import "server-only";
 import { accountLabel, addMonths, brl, byCategory, cardIds, cardNumber, isFuture, isInternal, isRefund, monthly, today } from "./analytics";
 import { billStatus, cardBill } from "./bills";
 import { groupOf } from "./categories";
+import { savingsReport } from "./savings";
 import type { Snapshot } from "./types";
 
 /** Ferramentas que a IA da nuvem chama para buscar só o que a pergunta precisa (formato de funções da API compatível com a OpenAI). */
@@ -41,6 +42,21 @@ export const TOOLS = [
       parameters: { type: "object", properties: { mes: { type: "string", description: "AAAA-MM" } }, required: ["mes"] },
     },
   },
+  {
+    type: "function",
+    function: {
+      name: "guardado_por_mes",
+      description: "Quanto o usuário guardou e retirou de caixinhas, cofrinhos, reservas e aplicações: por mês, média, por nome e saldo atual. Use para toda pergunta sobre guardar, juntar, poupar ou investir.",
+      parameters: {
+        type: "object",
+        properties: {
+          meses: { type: "integer", description: "Quantos meses (padrão 6, máx. 24)" },
+          ate: { type: "string", description: "Último mês AAAA-MM; sem ele, o atual" },
+          nome: { type: "string", description: "Só se pedirem uma caixinha específica: parte do nome dela" },
+        },
+      },
+    },
+  },
 ] as const;
 
 type Loaded = { s: Snapshot; view: Snapshot };
@@ -71,6 +87,14 @@ export function runTool(name: string, args: Record<string, unknown>, { s, view }
     const inn = real.filter((t) => t.type === "CREDIT" && !isRefund(t, cards)).reduce((x, t) => x + t.amount, 0);
     const rows = hits.slice(0, limit).map((t) => `${String(t.date).slice(0, 10)} | ${t.merchant?.name || t.description} | ${groupOf(s, t).name} | ${accountLabel(acc.get(t.accountId))} | ${t.type === "CREDIT" ? "+" : "-"}${Math.abs(t.amount).toFixed(2)}${isInternal(t) ? " | interna" : ""}`);
     return `${hits.length} transações encontradas (gastos ${brl(out)}, entradas ${brl(inn)}, sem as internas). ${hits.length > limit ? `Mostrando as ${limit} mais recentes.\n` : "\n"}${rows.join("\n")}`;
+  }
+  if (name === "guardado_por_mes") {
+    const until = text(args.ate);
+    return savingsReport(view, {
+      months: Math.min(Math.max(Math.trunc(Number(args.meses)) || 6, 1), 24),
+      until: /^\d{4}-\d{2}$/.test(until) ? until : undefined,
+      filter: text(args.nome),
+    });
   }
   const month = /^\d{4}-\d{2}$/.test(text(args.mes)) ? text(args.mes) : today().slice(0, 7);
   if (name === "resumo_do_mes") {
