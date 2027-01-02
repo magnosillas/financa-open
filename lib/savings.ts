@@ -1,0 +1,82 @@
+import { addMonths, brl, cardIds, countedTx, isInternal, monthKey, savingsBoxes, today, txName } from "./analytics";
+import { RESERVE } from "./transfers";
+import type { Snapshot, Transaction } from "./types";
+
+/**
+ * Quanto foi guardado e retirado de caixinhas, cofrinhos, reservas e aplicações.
+ * É dinheiro que só muda de lugar: continua fora de gastos e entradas; aqui é só a conta de quanto foi guardado.
+ */
+const plain = (v: string) => v.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const OUT = /resgat|retirad/;
+const IN = /reservad|guardad|aplicac/;
+
+/** O texto do banco decide o sentido (há banco que manda "Dinheiro reservado" como crédito); sem ele, vale saída = guardou. */
+function direction(t: Transaction): { into: boolean; said: boolean } {
+  const d = plain(t.description ?? "");
+  if (OUT.test(d)) return { into: false, said: true };
+  if (IN.test(d)) return { into: true, said: true };
+  return { into: t.type === "DEBIT", said: false };
+}
+
+export type Move = { month: string; name: string; into: boolean; amount: number };
+
+export function savingsMoves(s: Snapshot): Move[] {
+  const cards = cardIds(s);
+  const legs = new Map<string, { debit: number; credit: number }>();
+  const out: Move[] = [];
+  for (const t of countedTx(s)) {
+    if (cards.has(t.accountId) || !isInternal(t) || !RESERVE.test(`${t.category ?? ""} ${t.description ?? ""}`)) continue;
+    const { into, said } = direction(t);
+    const amount = Math.abs(t.amount);
+    if (said) {
+      // O mesmo movimento pode vir com as duas pontas (saiu do saldo, entrou na reserva): conta uma vez só.
+      const key = [t.accountId, String(t.date).slice(0, 10), amount.toFixed(2), plain(txName(t))].join("|");
+      const n = legs.get(key) ?? { debit: 0, credit: 0 };
+      legs.set(key, n);
+      const before = Math.max(n.debit, n.credit);
+      n[t.type === "DEBIT" ? "debit" : "credit"]++;
+      if (Math.max(n.debit, n.credit) === before) continue;
+    }
+    out.push({ month: monthKey(t.date), name: txName(t), into, amount });
+  }
+  return out;
+}
+
+const sum = (list: Move[], into: boolean) => list.filter((m) => m.into === into).reduce((x, m) => x + m.amount, 0);
+
+/** Texto pronto para o assistente, com as contas já feitas: por mês, média, por nome e saldo atual. names: false não cita nomes. */
+export function savingsReport(s: Snapshot, { months = 6, until = today().slice(0, 7), filter = "", names = true } = {}): string {
+  const now = today().slice(0, 7);
+  const end = until > now ? now : until;
+  const first = s.transactions.reduce((x, t) => (monthKey(t.date) < x ? monthKey(t.date) : x), end);
+  const keys: string[] = [];
+  for (let m = end; keys.length < months && m >= first; m = addMonths(m, -1)) keys.unshift(m);
+
+  const all = savingsMoves(s).filter((m) => keys.includes(m.month));
+  const q = plain(filter.trim());
+  const hit = q ? all.filter((m) => plain(m.name).includes(q)) : all;
+  const moves = hit.length ? hit : all;
+  const lines: string[] = [];
+  if (q && !hit.length && all.length) lines.push(`Nenhum movimento tem "${filter.trim()}" no nome; abaixo estão todos.`);
+
+  const line = (label: string, list: Move[]) => `- ${label}: guardou ${brl(sum(list, true))}, retirou ${brl(sum(list, false))}, líquido ${brl(sum(list, true) - sum(list, false))}`;
+  if (moves.length) {
+    lines.push("Guardado em caixinhas, cofrinhos, reservas e aplicações (não é gasto nem entrada):");
+    for (const k of keys) lines.push(line(k === now ? `${k} (mês em andamento)` : k, moves.filter((m) => m.month === k)));
+    lines.push(line("Total do período", moves));
+    const closed = keys.filter((k) => k !== now);
+    if (closed.length) lines.push(`- Média guardada por mês, sem o mês em andamento: ${brl(sum(moves.filter((m) => m.month !== now), true) / closed.length)}`);
+    if (names) {
+      const by = new Map<string, Move[]>();
+      for (const m of moves) by.set(m.name, [...(by.get(m.name) ?? []), m]);
+      const top = [...by].sort((a, b) => sum(b[1], true) + sum(b[1], false) - sum(a[1], true) - sum(a[1], false));
+      lines.push("Por nome no extrato (o banco nem sempre diz qual caixinha; aplicação em RDB também pode ser caixinha):");
+      for (const [name, list] of top.slice(0, 8)) lines.push(line(name, list));
+      if (top.length > 8) lines.push(`- e mais ${top.length - 8} nomes, já dentro do total`);
+    }
+  } else lines.push(`Nenhum movimento de caixinha, cofrinho, reserva ou aplicação no extrato${keys.length ? ` de ${keys[0]} a ${end}` : ""}.`);
+
+  const boxes = savingsBoxes(s);
+  if (names && boxes.length) lines.push(`Saldo atual: ${boxes.map((b) => `${b.name} ${brl(b.amount)}`).join("; ")}.`);
+  return lines.join("\n");
+}

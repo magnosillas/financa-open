@@ -1,6 +1,7 @@
 import type { Cards, Snapshot } from "./types";
 import { groupOf } from "./categories";
 import { billStatus, cardBill } from "./bills";
+import { savingsReport } from "./savings";
 import { subscriptions } from "./recurring";
 import {
   accountLabel,
@@ -79,6 +80,9 @@ export function financialContext(
     if (cats.length) lines.push(`  gastos por categoria: ${cats.map((c) => `${c.name} ${brl(c.total)}`).join("; ")}`);
   }
 
+  // Sem ferramentas, a conta do que foi guardado precisa vir pronta aqui.
+  if (tx || safe) lines.push(`\n# Guardado por mês\n${savingsReport(view, { months: compact ? 4 : 12, until: month, names: !safe })}`);
+
   // Com ferramentas (tx=false), gasto por cartão vem de buscar_transacoes: o resumo inicial fica menor.
   if (tx) lines.push(`\n# Gastos por cartão em ${month}`);
   let i0 = 0;
@@ -91,7 +95,7 @@ export function financialContext(
   lines.push("\n# Gastos recorrentes detectados");
   for (const r of subscriptions(view).slice(0, tx ? 20 : 8)) lines.push(`- ${r.name}: ${brl(r.amount)}/mês (última cobrança ${r.last}, próxima perto de ${r.next})`);
 
-  if (!tx) return lines.join("\n") + "\n\n(A lista de transações não vem aqui: use as ferramentas buscar_transacoes, resumo_do_mes e faturas para consultar o que a pergunta precisa.)";
+  if (!tx) return lines.join("\n") + "\n\n(A lista de transações não vem aqui: use as ferramentas buscar_transacoes, resumo_do_mes, faturas e guardado_por_mes para consultar o que a pergunta precisa.)";
 
   const since = new Date();
   const days = compact ? 30 : 120;

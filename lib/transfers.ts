@@ -10,7 +10,7 @@ import { isInternal } from "./categories";
 export type Own = { match: string[]; external?: string[]; pairDays?: number };
 
 /** Cofrinho, reserva, resgate e aplicação só movem dinheiro dentro do banco: nunca viram entrada, com ou sem par. */
-const RESERVE = /cofrinho|dinheiro (reservado|retirado)|reserva|resgate|aplica[cç][aã]o|investment|fixed income|mutual funds/i;
+export const RESERVE = /cofrinho|dinheiro (reservado|retirado)|reserva|resgate|aplica[cç][aã]o|investment|fixed income|mutual funds/i;
 
 /** Entrada que o banco chama de transferência/pagamento entre contas suas: só vale como interna se a saída existir em outra conta conectada. */
 const TRANSFER_IN = /same person transfer|transfer - internal|transfer[eê]ncia interna|pagamento recebido/i;
